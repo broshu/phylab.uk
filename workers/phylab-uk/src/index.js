@@ -11,7 +11,7 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (url.pathname === '/__hit') return hit(request, env);
-    if (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) return withCounter(request, await env.ASSETS.fetch(request));
-    return env.ASSETS.fetch(request);
+    // withCounter itself only touches HTML responses, so extension-less pages are counted too
+    return withCounter(request, await env.ASSETS.fetch(request));
   },
 };
