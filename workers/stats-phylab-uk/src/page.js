@@ -28,8 +28,8 @@ tr:last-child td{border-bottom:0}td.p{white-space:normal;word-break:break-all}
   <span id="days"></span>
 </div>
 <div class="cards" id="cards"></div>
-<div class="wrap"><table><thead><tr><th>Time (UTC)</th><th>Site</th><th>Page</th><th>Country</th><th>City</th><th>Device</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">One line is recorded each time a page is opened: site, page, country, city and whether it was a headset. No IP address is stored and no cookies are used. Data is kept for about 90 days.</p>
+<div class="wrap"><table><thead><tr><th>Time (UTC)</th><th>Site</th><th>Page</th><th>Country</th><th>City</th><th>Device</th><th>Network</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">One line is recorded each time a page is opened: site, page, country, city and the kind of device (headset, phone, tablet or computer). No IP address is stored and no cookies are used. Data is kept for about 90 days.</p>
 </main>
 <script>
 const $=(i)=>document.getElementById(i);
@@ -47,7 +47,7 @@ function draw(){
   document.querySelectorAll("#days button").forEach((b)=>b.classList.toggle("on",+b.dataset.d===days));
   const per={};for(const v of all.filter((v)=>!c||v.country===c)){(per[v.site]??={n:0,last:v.t}).n++}
   $("cards").innerHTML=Object.entries(per).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>'<div class="card"><b>'+esc(k)+'</b><i>'+v.n+'</i> <small>opened · latest '+fmt(v.last)+'</small></div>').join("")||'<div class="card"><b>No visits yet</b><small>Nobody has opened the sites in this period.</small></div>';
-  $("rows").innerHTML=list.slice(0,500).map((v)=>'<tr><td>'+fmt(v.t)+'</td><td>'+esc(v.site)+'</td><td class="p">'+esc(v.path)+'</td><td>'+esc(cn(v.country))+'</td><td>'+esc(v.city||"—")+'</td><td>'+(v.device==="headset"?"Headset":"Other")+'</td></tr>').join("");
+  $("rows").innerHTML=list.slice(0,500).map((v)=>'<tr><td>'+fmt(v.t)+'</td><td>'+esc(v.site)+'</td><td class="p">'+esc(v.path)+'</td><td>'+esc(cn(v.country))+'</td><td>'+esc(v.city||"—")+'</td><td>'+({headset:"Headset",phone:"Phone",tablet:"Tablet",desktop:"Computer"}[v.device]||"Other")+'</td><td>'+esc(v.network||"—")+'</td></tr>').join("");
   $("sub").textContent=list.length+" visits"+(list.length>500?" (the newest 500 are listed)":"");
 }
 async function load(){
