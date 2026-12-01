@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // stats.phylab.uk — who opened which of the sites, read from the shared "visits" dataset (Workers Analytics Engine).
+  // Only the owner may open it: the page sits behind Cloudflare Access and the Worker checks the Access token itself.
+  "name": "stats-phylab-uk",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stats.phylab.uk", "custom_domain": true }],
+  // Analytics SQL binding: reads the dataset with no API token (needs Wrangler 4.145.0 or later)
+  "analytics": { "binding": "ANALYTICS_SQL" },
+  // Filled in once the Access application exists (Zero Trust → Access → Applications). Empty = nobody gets in.
+  "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
+  "observability": { "enabled": true }
+}

@@ -19,5 +19,7 @@
     { "pattern": "phylab.uk/*", "zone_name": "phylab.uk" },
     { "pattern": "www.phylab.uk/*", "zone_name": "phylab.uk" }
   ],
+  // 每次打开网页写一条访问记录，stats.phylab.uk 读取
+  "analytics_engine_datasets": [{ "binding": "VISITS", "dataset": "visits" }],
   "observability": { "enabled": true }
 }
