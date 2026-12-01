@@ -1,11 +1,10 @@
 // stats.phylab.uk — who opened the sites. Reads the shared "visits" dataset written by the site Workers:
 // index1 = host name, blob1 = path, blob2 = country, blob3 = city, blob4 = device (headset / other).
-import { allowed } from "./access.js";
 import { page } from "./page.js";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.data ?? r?.rows ?? r?.results ?? r?.result?.data ?? r?.result ?? []);
 
-async function visits(env, days) {
+async function visits_(env, days) {
   const start = new Date(Date.now() - days * 86400_000).toISOString();
   const res = await env.ANALYTICS_SQL.query({
     query: `SELECT timestamp, index1, blob1, blob2, blob3, blob4 FROM events.analyticsEngine."visits" WHERE timestamp >= $start ORDER BY timestamp DESC LIMIT 5000`,
@@ -17,14 +16,22 @@ async function visits(env, days) {
   });
 }
 
+const cache = new Map();   // days -> { at, visits }: the page is public, so the dataset is asked at most once a minute
+async function cached(env, days) {
+  const hit = cache.get(days);
+  if (hit && Date.now() - hit.at < 60_000) return hit.visits;
+  const visits = await visits_(env, days);
+  cache.set(days, { at: Date.now(), visits });
+  return visits;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const headers = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
-    if (!(await allowed(request, env))) return new Response("Not available.", { status: 403, headers });
+    const headers = { "cache-control": "public, max-age=30" };
     if (url.pathname === "/api/visits") {
       const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get("days"), 10) || 7));
-      try { return Response.json({ visits: await visits(env, days) }, { headers }); }
+      try { return Response.json({ visits: await cached(env, days) }, { headers }); }
       catch (e) { return Response.json({ error: String(e && e.message || e).slice(0, 400) }, { status: 502, headers }); }
     }
     if (url.pathname === "/") return new Response(page, { headers: { ...headers, "content-type": "text/html; charset=utf-8" } });

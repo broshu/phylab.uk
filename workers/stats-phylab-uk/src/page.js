@@ -1,6 +1,7 @@
 export const page = `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>stats.phylab.uk</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>stats.phylab.uk · who opens the sites</title>
+<meta name="description" content="Live visit counts for phylab.uk and its sister sites.">
 <style>
 :root{color-scheme:light dark;--bg:#faf8f4;--fg:#22252b;--mute:#6b7280;--line:#e4e0d8;--card:#fff;--hot:#1b6b4a;--hotbg:#e3f2ea}
 @media(prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e8e6e1;--mute:#9aa0a8;--line:#2c3036;--card:#1e2126;--hot:#6fd1a2;--hotbg:#1c3328}}
@@ -15,53 +16,50 @@ button{cursor:pointer}button.on{border-color:var(--hot);color:var(--hot);backgro
 .card b{display:block;font-size:13px;color:var(--mute);font-weight:500}.card i{font-style:normal;font-size:26px;font-weight:650}.card small{color:var(--mute)}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--mute);font-weight:500}
-tr:last-child td{border-bottom:0}.hot td{background:var(--hotbg)}td.p{white-space:normal;word-break:break-all}
+tr:last-child td{border-bottom:0}td.p{white-space:normal;word-break:break-all}
 .note{color:var(--mute);margin:14px 0 0;font-size:13px}.err{color:#b42318;white-space:pre-wrap}
 .wrap{overflow-x:auto}
 </style></head><body><main>
 <h1>stats<span>.phylab.uk</span></h1>
-<p class="sub" id="sub">正在读取…</p>
+<p class="sub" id="sub">Loading…</p>
 <div class="bar">
-  <select id="site"><option value="">所有站点</option></select>
-  <select id="country"><option value="">所有国家</option></select>
+  <select id="site"><option value="">All sites</option></select>
+  <select id="country"><option value="">All countries</option></select>
   <span id="days"></span>
-  <button id="au">只看澳大利亚</button>
 </div>
 <div class="cards" id="cards"></div>
-<div class="wrap"><table><thead><tr><th>时间</th><th>站点</th><th>页面</th><th>国家</th><th>城市</th><th>设备</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">每次打开页面记一条：站点、路径、国家、城市、是否头显。不记录 IP，不使用 cookie。数据保留约 90 天。</p>
+<div class="wrap"><table><thead><tr><th>Time (UTC)</th><th>Site</th><th>Page</th><th>Country</th><th>City</th><th>Device</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">One line is recorded each time a page is opened: site, page, country, city and whether it was a headset. No IP address is stored and no cookies are used. Data is kept for about 90 days.</p>
 </main>
 <script>
 const $=(i)=>document.getElementById(i);
 let all=[],days=7;
-const names=new Intl.DisplayNames(["zh-CN"],{type:"region"});
-const cn=(c)=>{try{return c?names.of(c)+" ("+c+")":"—"}catch(e){return c||"—"}};
-const fmt=(t)=>new Date(t).toLocaleString("zh-CN",{hour12:false,timeZone:"Asia/Shanghai",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
-for(const d of [1,7,30,90]){const b=document.createElement("button");b.textContent=d===1?"今天":"最近 "+d+" 天";b.dataset.d=d;b.onclick=()=>{days=d;load()};$("days").appendChild(b)}
+const names=new Intl.DisplayNames(["en"],{type:"region"});
+const cn=(c)=>{try{return c?names.of(c):"Unknown"}catch(e){return c||"Unknown"}};
+const fmt=(t)=>new Date(t).toLocaleString("en-GB",{hour12:false,timeZone:"UTC",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+for(const d of [1,7,30,90]){const b=document.createElement("button");b.textContent=d===1?"Last 24 hours":"Last "+d+" days";b.dataset.d=d;b.onclick=()=>{days=d;load()};$("days").appendChild(b)}
 $("site").onchange=$("country").onchange=draw;
-$("au").onclick=()=>{$("country").value=$("country").value==="AU"?"":"AU";draw()};
 const esc=(s)=>String(s??"").replace(/[&<>]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 function fill(sel,values,label,show){const cur=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+[...values].sort().map((v)=>'<option value="'+esc(v)+'">'+esc(show?show(v):v)+'</option>').join("");sel.value=values.has(cur)?cur:""}
 function draw(){
   const s=$("site").value,c=$("country").value;
   const list=all.filter((v)=>(!s||v.site===s)&&(!c||v.country===c));
   document.querySelectorAll("#days button").forEach((b)=>b.classList.toggle("on",+b.dataset.d===days));
-  $("au").classList.toggle("on",c==="AU");
-  const per={};for(const v of all.filter((v)=>!c||v.country===c)){(per[v.site]??={n:0,last:v.t,hosts:new Set()}).n++}
-  $("cards").innerHTML=Object.entries(per).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>'<div class="card"><b>'+esc(k)+'</b><i>'+v.n+'</i> <small>次打开 · 最近 '+fmt(v.last)+'</small></div>').join("")||'<div class="card"><b>暂无记录</b><small>这个时间范围内还没有人打开。</small></div>';
-  $("rows").innerHTML=list.slice(0,500).map((v)=>'<tr class="'+(v.country==="AU"?"hot":"")+'"><td>'+fmt(v.t)+'</td><td>'+esc(v.site)+'</td><td class="p">'+esc(v.path)+'</td><td>'+esc(cn(v.country))+'</td><td>'+esc(v.city||"—")+'</td><td>'+(v.device==="headset"?"头显":"其他")+'</td></tr>').join("");
-  $("sub").textContent="共 "+list.length+" 次打开（时间为北京时间，澳大利亚的访问高亮）";
+  const per={};for(const v of all.filter((v)=>!c||v.country===c)){(per[v.site]??={n:0,last:v.t}).n++}
+  $("cards").innerHTML=Object.entries(per).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>'<div class="card"><b>'+esc(k)+'</b><i>'+v.n+'</i> <small>opened · latest '+fmt(v.last)+'</small></div>').join("")||'<div class="card"><b>No visits yet</b><small>Nobody has opened the sites in this period.</small></div>';
+  $("rows").innerHTML=list.slice(0,500).map((v)=>'<tr><td>'+fmt(v.t)+'</td><td>'+esc(v.site)+'</td><td class="p">'+esc(v.path)+'</td><td>'+esc(cn(v.country))+'</td><td>'+esc(v.city||"—")+'</td><td>'+(v.device==="headset"?"Headset":"Other")+'</td></tr>').join("");
+  $("sub").textContent=list.length+" visits"+(list.length>500?" (the newest 500 are listed)":"");
 }
 async function load(){
-  $("sub").textContent="正在读取…";
+  $("sub").textContent="Loading…";
   try{
     const r=await fetch("/api/visits?days="+days),j=await r.json();
     if(!r.ok)throw new Error(j.error||r.status);
     all=j.visits;
-    fill($("site"),new Set(all.map((v)=>v.site)),"所有站点");
-    fill($("country"),new Set(all.map((v)=>v.country).filter(Boolean)),"所有国家",cn);
+    fill($("site"),new Set(all.map((v)=>v.site)),"All sites");
+    fill($("country"),new Set(all.map((v)=>v.country).filter(Boolean)),"All countries",cn);
     draw();
-  }catch(e){$("sub").innerHTML='<span class="err">读取失败：'+esc(e.message)+'</span>'}
+  }catch(e){$("sub").innerHTML='<span class="err">Could not load: '+esc(e.message)+'</span>'}
 }
 load();
 </script></body></html>`;

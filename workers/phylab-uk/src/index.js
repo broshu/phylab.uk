@@ -8,7 +8,7 @@ export default {
       url.hostname = 'phylab.uk';
       return Response.redirect(url.toString(), 301);
     }
-    if (request.method === 'GET' && (url.pathname.endsWith('/') || url.pathname.endsWith('.html'))) {
+    if (request.method === 'GET' && (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) && !/bot|crawl|spider|slurp|preview|curl|wget/i.test(request.headers.get('User-Agent') || '')) {
       const cf = request.cf || {};
       const device = /OculusBrowser|Quest/i.test(request.headers.get('User-Agent') || '') ? 'headset' : 'other';
       try { env.VISITS?.writeDataPoint({ indexes: [url.hostname], blobs: [url.pathname, cf.country || '', cf.city || '', device], doubles: [1] }); } catch (e) { /* 绝不影响网页 */ }
