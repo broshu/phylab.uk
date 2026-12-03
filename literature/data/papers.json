@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-10-21",
+  "updated_at": "2026-12-03",
   "papers": [
     {
       "id": "malikova-2026-ai-physics-review",
@@ -920,6 +920,178 @@
       "phd_relevance_en": "Use the agency categories to check whether your custom AI tutor leaves room for student reasoning rather than supplying answers.",
       "reading_recommendation_en": "Read the GAI prompt design and the seven agency categories; skim the cluster analysis.",
       "limitations_en": "Biology and English-language writing with seventh graders in one context. The findings are correlational and do not test learning gains against a control group."
+    },
+    {
+      "id": "bassner-2026-performance-learning-dissociation",
+      "status": "published",
+      "title": "Less stress, better scores, same learning: The dissociation of performance and learning in AI-supported programming education",
+      "authors": [
+        "Patrick Bassner",
+        "Ben Lenk-Ostendorf",
+        "Ramona Beinstingel",
+        "Tobias Wasner",
+        "Stephan Krusche"
+      ],
+      "year": 2026,
+      "published_date": "2026-01-24",
+      "source": "Computers and Education: Artificial Intelligence",
+      "doi": "10.1016/j.caeai.2025.100537",
+      "url": "https://doi.org/10.1016/j.caeai.2025.100537",
+      "topics": [
+        "ai",
+        "scaffolding",
+        "transfer"
+      ],
+      "evidence_type": "Three-arm randomized controlled trial (programming education, not physics)",
+      "reading_priority": "core",
+      "key_finding_zh": "275 名大学编程课学生在三种条件下完成 90 分钟练习：只给提示的脚手架式 AI 导师 Iris、不受限制的 ChatGPT、无 AI 对照。两个 AI 组的练习成绩都明显更高，但事后无 AI 的知识测验和代码理解没有组间差异。",
+      "phd_relevance_zh": "与定制 AI tutor、普通 AI、无 AI 三组比较的设计结构几乎相同，可作为“练习表现不等于学习”的直接对照证据。",
+      "reading_recommendation_zh": "精读三种条件的设计和练习成绩与后测的对比；问卷部分可略读。",
+      "limitations_zh": "学科为编程，对象为大学一年级；单次 90 分钟练习，后测紧接练习，没有延迟测验和远迁移题。",
+      "featured": false,
+      "date_added": "2026-12-03",
+      "verified_at": "2026-12-03",
+      "verification_url": "https://portal.fis.tum.de/en/publications/less-stress-better-scores-same-learning-the-dissociation-of-perfo/",
+      "key_finding_en": "In a randomized trial with 275 introductory programming students, both a scaffolded hint-giving tutor (Iris) and unrestricted ChatGPT raised exercise scores well above a no-AI control, yet neither produced more learning on the unassisted knowledge test or the code-comprehension task.",
+      "phd_relevance_en": "Its three arms (scaffolded tutor, general chatbot, no AI) mirror a custom-tutor versus general-AI versus traditional comparison, making it direct evidence that assisted performance and independent learning can come apart.",
+      "reading_recommendation_en": "Read the condition design and the comparison of exercise scores with post-test results; skim the questionnaire sections.",
+      "limitations_en": "Programming rather than physics, with first-year university students. A single 90-minute session with an immediate post-test; no delayed or far-transfer measure."
+    },
+    {
+      "id": "stromberg-2026-genai-learning-penalty-china",
+      "status": "published",
+      "title": "The Generative AI Learning Penalty: Evidence from Chinese Secondary Education",
+      "authors": [
+        "David Strömberg",
+        "Victor Lei",
+        "Yanhui Wu"
+      ],
+      "year": 2026,
+      "published_date": null,
+      "source": "NBER conference paper (working paper)",
+      "doi": "",
+      "url": "https://conference.nber.org/conf_papers/f240545.pdf",
+      "topics": [
+        "ai",
+        "assessment"
+      ],
+      "evidence_type": "Staggered difference-in-differences analysis of school panel data (all subjects)",
+      "reading_priority": "core",
+      "key_finding_zh": "中部某县 26,811 名 7–12 年级学生的面板数据显示：开始用 AI 约半年后，作业分数提高约 18%、完成时间缩短，但闭卷月考成绩下降约 20%，中考和高考成绩也随后下降。约 81% 的使用者看起来是把作业外包；作业用时与不用 AI 者相当的学生损失很小。",
+      "phd_relevance_zh": "提供中国中学“作业用 AI、考试变差”的大样本背景；对照实验可以回答它回答不了的“哪种 AI 设计导致了什么”。",
+      "reading_recommendation_zh": "精读主要结果与作业用时分析；计量方法部分可略读。",
+      "limitations_zh": "观察数据，AI 使用由学生自选；物理没有单独估计；尚为工作论文，未经期刊同行评审。",
+      "featured": false,
+      "date_added": "2026-12-03",
+      "verified_at": "2026-12-03",
+      "verification_url": "https://conference.nber.org/conf_papers/f240545.pdf",
+      "key_finding_en": "Panel data on 26,811 Grade 7–12 students in one Chinese county show that, about six months after students began using AI, homework scores rose by about 18% and completion time fell, while closed-book monthly exam scores dropped by about 20%. Most users appeared to outsource homework; those who still spent normal time on it lost little.",
+      "phd_relevance_en": "Large-scale background for Chinese secondary schools: AI raises homework performance while lowering unaided exam performance. Controlled experiments can then ask which AI designs cause which outcomes.",
+      "reading_recommendation_en": "Read the main results and the homework-time analysis; skim the econometric robustness checks.",
+      "limitations_en": "Observational, with self-selected AI use. No separate physics estimate. A working paper that has not yet been peer reviewed in a journal."
+    },
+    {
+      "id": "dai-2025-ai-feedback-physics-autonomy",
+      "status": "published",
+      "title": "How Students Use AI Feedback Matters: Experimental Evidence on Physics Achievement and Autonomy",
+      "authors": [
+        "Xusheng Dai",
+        "Jianxiao Jiang",
+        "Zhaochun Wen",
+        "Huiqin Liu",
+        "Yu Zhang"
+      ],
+      "year": 2025,
+      "published_date": null,
+      "source": "arXiv preprint",
+      "doi": "10.48550/arXiv.2505.08672",
+      "url": "https://arxiv.org/abs/2505.08672",
+      "topics": [
+        "ai",
+        "scaffolding",
+        "assessment"
+      ],
+      "evidence_type": "Two randomized experiments in high-school physics",
+      "reading_priority": "core",
+      "key_finding_zh": "在中国西南一所高中做了两个五周实验。纸质作业加 AI 提示，与只有练习册答案相比，对全体学生的期末成绩没有显著影响；低分学生有所提高，中等生在无 AI 条件下下降。学生自主选择反馈类型时，整体自主性下降。",
+      "phd_relevance_zh": "中国高中物理中把 AI 支持与“纸质作业配答案”比较的少数研究之一，可与自己的三组作业实验直接对照。",
+      "reading_recommendation_zh": "精读两个实验的分组设计和按成绩分层的结果；问卷编制部分可略读。",
+      "limitations_zh": "单一学校，分层后各组样本小；成绩指标为学校期末考试，没有单独的迁移测验；为预印本，发表状态未确认。",
+      "featured": false,
+      "date_added": "2026-12-03",
+      "verified_at": "2026-12-03",
+      "verification_url": "https://arxiv.org/abs/2505.08672",
+      "key_finding_en": "Two five-week experiments at a high school in southwest China found that adding AI-generated hints to paper homework, compared with workbook answers alone, had no overall effect on final-exam scores. Effects differed by prior achievement, and giving students full control over the type of help lowered their reported autonomy.",
+      "phd_relevance_en": "One of the few studies in Chinese high-school physics that compares AI support with paper homework plus written answers, making it a direct comparison point for homework-format experiments.",
+      "reading_recommendation_en": "Read the group design of both experiments and the results split by prior achievement; skim the questionnaire development.",
+      "limitations_en": "One school, with small subgroups after splitting by achievement. Outcomes are school exam scores with no separate transfer test. A preprint whose publication status is unconfirmed."
+    },
+    {
+      "id": "hahn-2026-ai-worked-examples-physics",
+      "status": "published",
+      "title": "AI-generated support, worked examples, and script-based learning in undergraduate physics: A comparative study",
+      "authors": [
+        "Larissa Hahn",
+        "Marie Aylin Falkenberg",
+        "Marten Hogelücht",
+        "Pascal Klein"
+      ],
+      "year": 2026,
+      "published_date": null,
+      "source": "arXiv preprint",
+      "doi": "10.48550/arXiv.2611.28951",
+      "url": "https://arxiv.org/abs/2611.28951",
+      "topics": [
+        "ai",
+        "scaffolding",
+        "cognitive-load"
+      ],
+      "evidence_type": "Cluster-randomized comparative study",
+      "reading_priority": "read",
+      "key_finding_zh": "本科电磁学课上，能对话的 AI 例题、静态 PDF 例题和讲义三组的概念测验成绩都提高，但组间差异不显著；四周后静态例题组优于讲义组。学生自由选择时，大多数只用静态例题，很少只用 AI 例题。",
+      "phd_relevance_zh": "说明对话式 AI 呈现同样内容时未必带来额外学习收益，可支持“纸质作业加书面答案并不输”的讨论。",
+      "reading_recommendation_zh": "精读三种条件的设计和自由选择阶段的结果；认知负荷量表部分可略读。",
+      "limitations_zh": "样本较小，随访子样本有选择性且存在前测差异；对象为德国本科生，内容为高斯定理。",
+      "featured": false,
+      "date_added": "2026-12-03",
+      "verified_at": "2026-12-03",
+      "verification_url": "https://arxiv.org/abs/2611.28951",
+      "key_finding_en": "In undergraduate electrodynamics, a chatbot-delivered worked example, a static PDF worked example and the regular lecture script all produced concept-test gains with no significant difference between groups. When free to choose, most students used only the static worked example and very few chose the AI version.",
+      "phd_relevance_en": "Shows that delivering the same solution conversationally through AI need not add learning, which bears on comparisons between AI-supported and traditional homework with written solutions.",
+      "reading_recommendation_en": "Read the three conditions and the voluntary-choice phase; skim the cognitive-load scales.",
+      "limitations_en": "Small sample at one German university. The follow-up subsample was selective and had pre-existing group differences, and the topic was limited to Gauss's law."
+    },
+    {
+      "id": "contractor-2026-genai-learning-impact",
+      "status": "published",
+      "title": "Experimental Evidence on the Learning Impact of Generative AI",
+      "authors": [
+        "Zara Contractor",
+        "Germán Reyes"
+      ],
+      "year": 2026,
+      "published_date": null,
+      "source": "arXiv preprint",
+      "doi": "10.48550/arXiv.2607.08849",
+      "url": "https://arxiv.org/abs/2607.08849",
+      "topics": [
+        "ai",
+        "transfer"
+      ],
+      "evidence_type": "Proctored randomized controlled trial (study of unfamiliar science topics plus essay writing, not physics)",
+      "reading_priority": "read",
+      "key_finding_zh": "约 210 名大学生学习陌生主题并写文章，随机分为允许或禁止使用 AI。允许 AI 组的即时测验高约 0.28 个标准差，一周后无 AI 时仍高约 0.21 个标准差；把 AI 当导师用时收益保持，让 AI 代写时收益消失。",
+      "phd_relevance_zh": "给“结果取决于学生怎样使用 AI”提供了带一周延迟测验的实验证据，可放在引言里与 AI 损害学习的研究并列。",
+      "reading_recommendation_zh": "精读实验设计和按使用方式分的结果；工具变量估计可略读。",
+      "limitations_zh": "单一文理学院的本科生，任务为阅读和写作而非物理解题；为工作论文，未经期刊同行评审。",
+      "featured": false,
+      "date_added": "2026-12-03",
+      "verified_at": "2026-12-03",
+      "verification_url": "https://arxiv.org/abs/2607.08849",
+      "key_finding_en": "In a proctored randomized trial with about 210 undergraduates studying an unfamiliar topic and writing an essay, AI access raised immediate test scores by about 0.28 standard deviations and still by about 0.21 one week later without AI. Gains held when students used AI as a tutor and faded when it wrote for them.",
+      "phd_relevance_en": "Experimental evidence, including a one-week delayed test, that outcomes depend on how students use AI; a useful counterweight to studies showing that AI harms learning.",
+      "reading_recommendation_en": "Read the experimental design and the results by type of AI use; skim the instrumental-variable estimates.",
+      "limitations_en": "Undergraduates at one liberal-arts college, with reading and writing tasks rather than physics problem solving. A working paper that has not yet been peer reviewed in a journal."
     }
   ]
 }
