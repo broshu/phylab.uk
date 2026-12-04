@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>if(location.protocol==='http:'&&/(^|\.)phylab\.uk$/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Water Waves</title>
+    <meta name="description" content="A ripple pond: interference of two sources, the Doppler effect with a flapping chicken you can drag, diffraction through gaps and reflection from a wall.">
+    <link rel="stylesheet" href="/assets/theme.css">
+    <link rel="stylesheet" href="css/style.css?v=20261204a">
+</head>
+<body>
+    <header class="top-bar">
+        <div>
+            <h1>Water Waves</h1>
+        </div>
+        <a class="home-button" href="/labs/" aria-label="Return to Labs" title="Labs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></a>
+    </header>
+
+    <main class="layout">
+        <section class="panel controls-panel">
+            <div class="section-title">
+                <h2>Controls</h2>
+                <button id="clearBtn" class="ghost-button" type="button">Calm the water</button>
+            </div>
+
+            <div class="mode-tabs" role="group" aria-label="Phenomenon">
+                <button class="ghost-button" type="button" data-mode="interference">Interference</button>
+                <button class="ghost-button" type="button" data-mode="doppler">Doppler effect</button>
+                <button class="ghost-button" type="button" data-mode="diffraction">Diffraction</button>
+                <button class="ghost-button" type="button" data-mode="reflection">Reflection</button>
+            </div>
+
+            <p class="tip" id="tip"></p>
+
+            <label class="slider-row">
+                <span>Wavelength λ</span>
+                <output id="lamOut" for="lam"></output>
+                <input id="lam" type="range" min="12" max="30" step="1" value="18">
+            </label>
+
+            <!-- Interference -->
+            <div class="mode-group" data-for="interference">
+                <label class="slider-row">
+                    <span>Separation d of the chickens</span>
+                    <output id="dOut" for="d"></output>
+                    <input id="d" type="range" min="18" max="110" step="1" value="54">
+                </label>
+                <div>
+                    <p class="group-label">The two chickens flap</p>
+                    <div class="chip-grid">
+                        <button class="ghost-button" type="button" data-phase="0">In phase</button>
+                        <button class="ghost-button" type="button" data-phase="180">In antiphase</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="check-row"><input id="src2" type="checkbox" checked> Second chicken flapping</label>
+                    <label class="check-row"><input id="showAnti" type="checkbox"> Lines of maximum vibration</label>
+                    <label class="check-row"><input id="showNode" type="checkbox"> Lines of no vibration</label>
+                </div>
+            </div>
+
+            <!-- Doppler -->
+            <div class="mode-group" data-for="doppler" hidden>
+                <label class="slider-row">
+                    <span>Swimming speed v (of wave speed)</span>
+                    <output id="vsOut" for="vs"></output>
+                    <input id="vs" type="range" min="0" max="150" step="5" value="50">
+                </label>
+                <div class="button-row">
+                    <button id="swimBtn" class="ghost-button" type="button">Swim</button>
+                    <button id="homeBtn" class="ghost-button" type="button">Back to the middle</button>
+                </div>
+                <div>
+                    <label class="check-row"><input id="showFronts" type="checkbox" checked> Wavefront circles</label>
+                </div>
+            </div>
+
+            <!-- Diffraction -->
+            <div class="mode-group" data-for="diffraction" hidden>
+                <div>
+                    <p class="group-label">Barrier</p>
+                    <div class="chip-grid three">
+                        <button class="ghost-button" type="button" data-barrier="gap">One gap</button>
+                        <button class="ghost-button" type="button" data-barrier="two">Two gaps</button>
+                        <button class="ghost-button" type="button" data-barrier="block">Obstacle</button>
+                    </div>
+                </div>
+                <label class="slider-row">
+                    <span id="wLabel">Gap width</span>
+                    <output id="wOut" for="w"></output>
+                    <input id="w" type="range" min="6" max="90" step="1" value="16">
+                </label>
+            </div>
+
+            <!-- Reflection -->
+            <div class="mode-group" data-for="reflection" hidden>
+                <div>
+                    <p class="group-label">Waves come from</p>
+                    <div class="chip-grid">
+                        <button class="ghost-button" type="button" data-rsrc="point">A chicken</button>
+                        <button class="ghost-button" type="button" data-rsrc="plane">A straight paddle</button>
+                    </div>
+                </div>
+                <label class="slider-row">
+                    <span>Tilt of the wall</span>
+                    <output id="angOut" for="ang"></output>
+                    <input id="ang" type="range" min="-40" max="40" step="5" value="0">
+                </label>
+                <div>
+                    <label class="check-row"><input id="showImage" type="checkbox"> <span id="imageLabel">Mirror image of the chicken</span></label>
+                </div>
+            </div>
+
+            <div class="button-row">
+                <button id="playBtn" class="primary-button" type="button">Pause</button>
+                <button id="slowBtn" class="ghost-button" type="button" aria-pressed="false">Slow motion</button>
+            </div>
+        </section>
+
+        <section class="panel stage-panel">
+            <div class="section-title">
+                <h2 id="stageTitle">Pond</h2>
+                <div class="legend" id="legend"></div>
+            </div>
+            <div class="figure">
+                <canvas id="stage" width="1280" height="720" role="img" aria-label="Top view of a pond. Bright bands are crests and dark bands are troughs."></canvas>
+            </div>
+            <div class="figure">
+                <canvas id="graph" width="1280" height="210" role="img" aria-label="Water level at the marked points over the last few seconds"></canvas>
+            </div>
+            <div class="readout-bar" id="readout"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>The pond is a numerical solution of the two-dimensional wave equation: every pattern you see is computed, not drawn. Bright = crest, dark = trough. Drag the chickens and the lettered markers. Lengths are in centimetres of a model ripple tank.</p>
+    </footer>
+
+    <script src="js/main.js?v=20261204a"></script>
+</body>
+</html>
