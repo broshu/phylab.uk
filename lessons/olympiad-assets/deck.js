@@ -39,14 +39,16 @@
   function fitBox(b){
     var inner = b.firstElementChild; if (!inner) return;
     var hi = +(b.getAttribute("data-max") || 34), lo = +(b.getAttribute("data-min") || 16);
+    b.classList.add("fitting");
     b.style.fontSize = hi + "px";
-    if (inner.scrollHeight <= b.clientHeight + 1 && inner.scrollWidth <= b.clientWidth + 1) return;
+    if (inner.scrollHeight <= b.clientHeight + 1 && inner.scrollWidth <= b.clientWidth + 1){ b.classList.remove("fitting"); return; }
     for (var i = 0; i < 9; i++){
       var mid = (hi + lo) / 2;
       b.style.fontSize = mid + "px";
       if (inner.scrollHeight <= b.clientHeight + 1 && inner.scrollWidth <= b.clientWidth + 1) lo = mid; else hi = mid;
     }
     b.style.fontSize = lo + "px";
+    b.classList.remove("fitting");
   }
   function fitAll(s){
     var boxes = s.querySelectorAll(".tb");
