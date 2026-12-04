@@ -3,6 +3,11 @@
   "home_count": 6,
   "lessons": [
     {
+      "slug": "olympiad-derivatives-1d-motion",
+      "title": "Olympiad Problems: Derivatives & 1D Motion",
+      "file": "olympiad-derivatives-1d-motion/index.html"
+    },
+    {
       "slug": "resolving-forces",
       "title": "Resolving Forces & Free-Body Analysis",
       "file": "resolving-forces.html"

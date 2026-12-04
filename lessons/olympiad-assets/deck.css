@@ -1,0 +1,100 @@
+/* Shared viewer for the olympiad slide decks (lessons/olympiad-*).
+   Each slide is a 1920×1080 <section>, scaled to fit the stage. */
+:root{
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Menlo","Consolas","Courier New",monospace;
+  --paper:#E6EBEE;--surface:#FFFFFF;--surface-2:#F3F6F8;
+  --ink:#0E1A21;--ink-2:#3B4D58;--ink-3:#6D818D;
+  --line:#C3CED5;--line-soft:#DBE3E8;--teal:#0E6C7A;
+  --shadow:0 1px 2px rgba(14,26,33,.06),0 12px 34px rgba(14,26,33,.10);
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#0A1115;--surface:#121E24;--surface-2:#182730;--ink:#E4EDF1;--ink-2:#AEC0CA;
+    --ink-3:#7A8E9A;--line:#2A3D47;--line-soft:#1E2F38;--teal:#4EC6D6;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45)}
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans)}
+.app{min-height:100svh;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:10px 84px 10px 18px;border-bottom:1px solid var(--line-soft)}
+.brand{min-width:0;font-weight:700;font-size:15px;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;align-items:center;gap:8px;flex:none}
+.btn{font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+  padding:5px 11px;border-radius:2px;cursor:pointer;line-height:1.5}
+.btn:hover{border-color:var(--teal);color:var(--teal)}
+.btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.btn[aria-pressed="true"]{border-color:var(--teal);color:var(--teal)}
+.stagewrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+.stage{width:min(100%,calc((100svh - 140px) * 16 / 9));aspect-ratio:16/9;position:relative;overflow:hidden;
+  background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);cursor:pointer}
+.app.notes-on .stage{width:min(100%,calc((100svh - 330px) * 16 / 9))}
+.canvas{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.notes{display:none;width:min(100%,1100px);max-height:170px;overflow:auto;background:var(--surface);
+  border:1px solid var(--line);padding:10px 14px;font-size:14px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap}
+.app.notes-on .notes{display:block}
+.nav{display:flex;align-items:center;justify-content:center;gap:14px;padding:0 0 14px}
+.count{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.app:fullscreen .topbar,.app:fullscreen .nav,.app:fullscreen .notes{display:none}
+.app:fullscreen .stagewrap{padding:0}
+.app:fullscreen .stage{width:min(100vw,calc(100vh * 16 / 9));border:none;box-shadow:none}
+
+/* ---- slide content: the deck format's defaults ---- */
+.canvas>section{display:none;position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;
+  flex-direction:column;cursor:default}
+.canvas>section.active{display:flex}
+:where(.canvas section) div{display:flex;flex-direction:column}
+:where(.canvas section) :is(h1,h2,h3,p){margin:0;overflow-wrap:break-word}
+:where(.canvas section) h1{font-size:96px;font-weight:600;line-height:1.1}
+:where(.canvas section) h2{font-size:64px;font-weight:600;line-height:1.15}
+:where(.canvas section) h3{font-size:44px;font-weight:600;line-height:1.2}
+:where(.canvas section) p{font-size:32px;line-height:1.4}
+:where(.canvas section) img{display:block}
+.canvas section aside{display:none}
+.canvas section iframe.embed{position:absolute;border:0;background:transparent;pointer-events:none}
+.canvas [data-build-in],.canvas .fragment{transition:opacity .45s ease,transform .45s ease}
+.canvas .hid{opacity:0 !important}
+.canvas .hid[data-build-in^="pop"]{transform:scale(.92)}
+.canvas .hid[data-build-in^="rise"]{transform:translateY(24px)}
+
+/* Text that replaces a picture of text: fills its box, font shrinks to fit. */
+:where(.canvas section) .tb{display:block;overflow:hidden;color:#22303F;font-family:var(--sans)}
+.tb .tbi{display:block}
+.tb p,.tb .tbi p{font-size:1em !important;line-height:1.45;margin:0 0 .45em}
+.tb .tbi>p:last-child{margin-bottom:0}
+.tb .opts{display:grid;grid-template-columns:1fr 1fr;gap:.2em 1.2em;margin-top:.2em}
+.tb .opts.one{grid-template-columns:1fr}
+.tb .opts.four{grid-template-columns:repeat(4,auto);justify-content:start}
+.tb .opts>span{display:block}
+.tb .wrapfig{float:right;margin:0 0 .4em 1em;position:relative}
+.tb .blockfig{position:relative;margin:.4em auto 0;display:block}
+.tb .figrow{display:flex !important;flex-direction:row !important;gap:1em;align-items:flex-start;justify-content:center;margin-top:.4em;flex-wrap:wrap}
+.tb .figrow>.fig{position:relative;display:block}
+.tb .fig img,.tb .wrapfig img,.tb .blockfig img{display:block;width:100%;height:auto}
+.tb .lbl{position:absolute;background:#fff;color:#111;font-size:var(--ls,.8em);line-height:1.1;white-space:nowrap;
+  transform:translate(-50%,-50%);padding:0 .1em}
+.tb .lbl.l{transform:translate(0,-50%)}
+.tb .lbl.r{transform:translate(-100%,-50%)}
+.tb .cap{display:block;text-align:center;font-size:.85em;color:#55636F}
+.tb b.k{color:#1F5FA8}
+.tb .hl{color:#B4531A;font-weight:600}
+mjx-container{color:inherit}
+mjx-container[display="true"]{margin:.25em 0 !important}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+@page{size:1920px 1080px;margin:0}
+@media print{
+  body{background:#fff}
+  .topbar,.nav,.notes,.site-nav{display:none !important}
+  .stagewrap{padding:0;display:block}
+  .stage{width:1920px !important;height:auto;aspect-ratio:auto;border:none;box-shadow:none;overflow:visible;position:static}
+  .canvas{position:static;transform:none !important;width:1920px;height:auto}
+  .canvas>section{display:flex !important;position:relative;break-after:page;page-break-after:always}
+  .canvas>section:last-child{break-after:auto;page-break-after:auto}
+  .canvas .hid{opacity:1 !important;transform:none !important}
+}
