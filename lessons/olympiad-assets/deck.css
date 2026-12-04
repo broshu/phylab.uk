@@ -46,6 +46,7 @@ body{background:var(--paper);color:var(--ink);font-family:var(--sans)}
 .canvas>section{display:none;position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;
   flex-direction:column;cursor:default}
 .canvas>section.active{display:flex}
+.canvas>section:not(.active){display:none !important}
 :where(.canvas section) div{display:flex;flex-direction:column}
 :where(.canvas section) :is(h1,h2,h3,p){margin:0;overflow-wrap:break-word}
 :where(.canvas section) h1{font-size:96px;font-weight:600;line-height:1.1}
@@ -94,7 +95,22 @@ mjx-container[display="true"]{margin:.25em 0 !important}
   .stagewrap{padding:0;display:block}
   .stage{width:1920px !important;height:auto;aspect-ratio:auto;border:none;box-shadow:none;overflow:visible;position:static}
   .canvas{position:static;transform:none !important;width:1920px;height:auto}
-  .canvas>section{display:flex !important;position:relative;break-after:page;page-break-after:always}
+  .canvas>section,.canvas>section:not(.active){display:flex !important;position:relative;break-after:page;page-break-after:always}
   .canvas>section:last-child{break-after:auto;page-break-after:auto}
   .canvas .hid{opacity:1 !important;transform:none !important}
 }
+
+/* Cards, tables and answer bars inside text boxes. */
+.tb h4{margin:0 0 .25em;font-size:1.08em;font-weight:700;color:#1D3557}
+.tb .card{display:block;border:2px solid #DCE3EA;border-radius:.55em;padding:.5em .8em;margin:0 0 .5em;background:#fff}
+.tb .card.note{background:#FDF7F0;border-color:#E8C9A6}
+.tb .card>p:last-child{margin-bottom:0}
+.tb table{border-collapse:collapse;width:100%;margin:.2em 0 .4em}
+.tb td,.tb th{border:2px solid #C9D3DD;padding:.3em .6em;text-align:left;vertical-align:top;line-height:1.4}
+.tb th{background:#EEF2F6;color:#1D3557;font-weight:700}
+.tb .ansbar{display:inline-block;background:#1D3557;color:#fff;border-radius:.4em;padding:.2em .8em;margin-bottom:.45em;font-weight:600;word-spacing:.4em}
+.tb ul,.tb ol{margin:0 0 .45em;padding-left:1.3em}
+.tb li{margin:0 0 .2em}
+.tb .badge{display:inline-block;background:#B4531A;color:#fff;border-radius:.3em;padding:0 .4em;font-weight:700;font-size:.85em;margin-right:.35em}
+.tb .aside{display:block;background:#EEF3FA;border-radius:.4em;padding:.35em .6em;margin-top:.3em}
+.tb .aside b{color:#1F5FA8;margin-right:.5em}
