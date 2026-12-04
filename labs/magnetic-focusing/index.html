@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <script>if(location.protocol==='http:'&&/(^|\.)phylab\.uk$/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magnetic Focusing and Divergence · Convergence and Parallel Exit in a Circular Field</title>
+    <link rel="stylesheet" href="css/theme.css?v=20261111">
+    <link rel="stylesheet" href="css/style.css?v=20261111">
+</head>
+<body>
+<div class="app">
+    <header class="top-bar">
+        <div>
+            <h1>Magnetic Focusing and Divergence</h1>
+            <p class="sub">In a uniform circular magnetic field whose radius equals the orbit radius: parallel beam in → converges to one point; entering from one point → leaves as a parallel beam</p>
+        </div>
+        <div class="top-actions">
+            <button id="explainBtn" class="ghost-button" type="button">Derivation</button>
+            <a class="home-button" href="/games/" aria-label="Return to Labs" title="Labs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></a>
+        </div>
+    </header>
+
+    <main class="layout" style="--side: 400px">
+        <section class="panel stage-panel">
+            <div class="section-title">
+                <h2>Field <i class="v">B</i> into the page (×), region radius <i class="v">R</i></h2>
+                <div class="legend">
+                    <span><i class="swatch orange"></i>Particle paths</span>
+                    <span><i class="swatch blue"></i>Selected particle</span>
+                    <span><i class="swatch grey"></i>Construction lines</span>
+                </div>
+            </div>
+            <div class="figure">
+                <canvas id="cv" width="700" height="500" role="img" aria-label="Paths of focusing and divergence in a circular magnetic field"></canvas>
+            </div>
+        </section>
+
+        <aside class="side">
+            <div class="card">
+                <div class="chip-grid" id="modeTabs">
+                    <button class="chip on" type="button" data-mode="focus">Focusing</button>
+                    <button class="chip" type="button" data-mode="diverge">Divergence</button>
+                </div>
+                <div class="chip-grid" id="signTabs" style="margin-top:8px">
+                    <button class="chip on" type="button" data-sign="1">Positive charge</button>
+                    <button class="chip" type="button" data-sign="-1">Negative charge</button>
+                </div>
+                <div class="sliders">
+                    <label class="slider-row"><span>Orbit radius <i class="v">r</i></span><output id="valR"></output><input type="range" id="sliderR" min="0.5" max="2" value="1" step="0.05"></label>
+                    <label class="slider-row" id="rowWidth"><span>Beam width</span><output id="valWidth"></output><input type="range" id="sliderWidth" min="0.2" max="1.9" value="1.6" step="0.05"></label>
+                    <label class="slider-row hidden" id="rowSpread"><span>Spread of directions</span><output id="valSpread"></output><input type="range" id="sliderSpread" min="20" max="170" value="150" step="5"></label>
+                    <label class="slider-row"><span>Particles</span><output id="valN"></output><input type="range" id="sliderN" min="3" max="15" value="9" step="1"></label>
+                    <label class="slider-row"><span>Selected particle</span><output id="valK"></output><input type="range" id="sliderK" min="1" max="9" value="3" step="1"></label>
+                </div>
+                <div class="checks">
+                    <label class="check-row"><input type="checkbox" id="chkRhombus" checked>Rhombus lines</label>
+                    <label class="check-row"><input type="checkbox" id="chkCenters">All centres</label>
+                </div>
+                <div class="button-row" style="margin-top:10px">
+                    <button class="primary-button" id="btnPlay" type="button">Fire particles</button>
+                    <button class="ghost-button" id="btnR" type="button">Set <i class="v">r</i> = <i class="v">R</i></button>
+                </div>
+                <div class="status" id="status"></div>
+            </div>
+            <div class="card concl" id="concl"></div>
+            <div class="card">
+                <h3>Selected particle</h3>
+                <div class="stat-list" id="stats"></div>
+            </div>
+        </aside>
+    </main>
+</div>
+
+<dialog class="explain" id="explain">
+    <div class="explain-head">
+        <h2>Magnetic Focusing and Divergence · Derivation</h2>
+        <button class="ghost-button" id="explainClose" type="button">Close</button>
+    </div>
+    <div class="explain-body">
+        <div class="explain-grid">
+            <div class="dcard">
+                <h4 style="color:var(--teal)">1. Orbit radius and period</h4>
+                <p>The magnetic force provides the centripetal force:</p>
+                <div class="fm tex" data-f="r1"></div>
+                <div class="fm tex" data-f="r2"></div>
+                <div class="fm tex" data-f="T"></div>
+                <p>Identical particles with the same speed move on circles of the same size, with the same period.</p>
+            </div>
+            <div class="dcard">
+                <h4 style="color:var(--orange)">2. Focusing: the rhombus proof</h4>
+                <p>A particle enters parallel to the beam with speed <i class="v">v</i><sub>0</sub> at point <i class="v">P</i>; its orbit centre is <i class="v">O</i>′ and it leaves at <i class="v">Q</i>. If <span class="tex" data-f="cond"></span>, then</p>
+                <div class="fm tex" data-f="rh1"></div>
+                <p>All four sides are equal, so <i class="v">OPO</i>′<i class="v">Q</i> is a rhombus and opposite sides are parallel:</p>
+                <div class="fm tex" data-f="rh2"></div>
+                <p>The direction of <i class="v">OQ</i> does not depend on the entry point, so every particle leaves through the same point <i class="v">Q</i>: <span class="key">the focus is the end of the radius perpendicular to the incoming velocity</span> (on the side the magnetic force points to).</p>
+            </div>
+            <div class="dcard">
+                <h4 style="color:var(--blue)">3. Check with coordinates (and why <i class="v">r</i> must equal <i class="v">R</i>)</h4>
+                <p>Take <i class="v">O</i> as the origin and the incoming direction as the <i class="v">x</i>-axis, with the particle entering at height <i class="v">h</i> (a positive charge curves towards +<i class="v">y</i>). Then</p>
+                <div class="fm tex" data-f="c1"></div>
+                <p>Check whether the top point <i class="v">Q</i>(0, <i class="v">R</i>) lies on the orbit:</p>
+                <div class="fm tex" data-f="c2"></div>
+                <div class="fm tex" data-f="c3"></div>
+                <p>For this to be 0 for every <i class="v">h</i>, we need <span class="tex" data-f="cond"></span>. When <i class="v">r</i> ≠ <i class="v">R</i>, particles at different heights miss the common point; drag “Orbit radius” to see this.</p>
+            </div>
+            <div class="dcard">
+                <h4 style="color:var(--pink)">4. Divergence: the reverse</h4>
+                <p>Particles enter through one boundary point <i class="v">S</i> in different directions and leave at <i class="v">P</i>. Again</p>
+                <div class="fm tex" data-f="dv1"></div>
+                <p><i class="v">OSO</i>′<i class="v">P</i> is a rhombus, so</p>
+                <div class="fm tex" data-f="dv2"></div>
+                <p>The exit velocity is perpendicular to <i class="v">O</i>′<i class="v">P</i>, and therefore to <i class="v">OS</i>: <span class="key">all particles leave parallel</span>, perpendicular to the radius through <i class="v">S</i>.</p>
+            </div>
+            <div class="dcard">
+                <h4 style="color:var(--amber)">5. Deflection angle and time</h4>
+                <p>In focusing, the angle at the orbit centre equals the deflection angle <i class="v">θ</i>, found from the directions of the two radii:</p>
+                <div class="fm tex" data-f="t0"></div>
+                <div class="fm tex" data-f="t1"></div>
+                <div class="fm tex" data-f="t2"></div>
+                <p>Particles that start together do not reach the focus together: the farther the entry point from the focus, the larger the deflection and the longer the time.</p>
+            </div>
+            <div class="dcard">
+                <h4 style="color:var(--teal)">6. Using it in problems</h4>
+                <p>When you see “circular field + parallel beam + converges to a point” or “circular field + one entry point + parallel exit”, think straight away:</p>
+                <div class="fm tex" data-f="s1"></div>
+                <p>Use <i class="v">r</i> = <i class="v">R</i> to find the speed, draw the rhombus to find the exit point and direction, then use the deflection angle to find the time.</p>
+            </div>
+        </div>
+        <p class="note">Drawn to scale; lengths are in units of the field radius <i class="v">R</i>.</p>
+    </div>
+</dialog>
+
+<script src="js/formulas.js?v=20261111"></script>
+<script src="js/typeset.js?v=20261111"></script>
+<script src="js/physics.js?v=20261111"></script>
+<script src="js/main.js?v=20261111"></script>
+</body>
+</html>

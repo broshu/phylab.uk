@@ -16,6 +16,9 @@
     { "slug": "particle-between-plates", "title": "Particle Between Plates" },
     { "slug": "alternating-field-release", "title": "Alternating Field Release" },
     { "slug": "collision-deformation", "title": "Deformation in Collisions" },
+    { "slug": "force-composition", "title": "Composition and Resolution of Forces" },
+    { "slug": "parallelogram-rule-lab", "title": "Parallelogram Rule Lab" },
+    { "slug": "spring-extension-lab", "title": "Spring Extension Lab" },
     { "slug": "ar-electric-field", "title": "AR Electric Field", "badge": "Beta" },
     {
       "slug": "mechanics-applications",
@@ -23,9 +26,11 @@
       "cover": "movable-ramp",
       "labs": [
         { "slug": "vertical-throw-symmetry", "title": "Symmetry of Vertical Projection" },
-        { "slug": "movable-ramp", "title": "Block and Movable Curved Surface" }
+        { "slug": "movable-ramp", "title": "Block and Movable Curved Surface" },
+        { "slug": "balloon-vertical-throw", "title": "Dropped from a Rising Balloon" }
       ]
     },
+    { "slug": "meter-conversion", "title": "Meter Conversion Lab" },
     { "slug": "magnetic-field-lab-3d", "title": "3D Magnetic Field Lab" },
     { "slug": "charged-particle-circular-motion", "title": "Charged Particle in a Magnetic Field" },
     { "slug": "velocity-selector", "title": "Velocity Selector" },
@@ -38,7 +43,8 @@
       "labs": [
         { "slug": "mhd-generator", "title": "MHD Generator" },
         { "slug": "combined-fields", "title": "Combined Fields" },
-        { "slug": "dynamic-circle", "title": "Dynamic Circles" }
+        { "slug": "dynamic-circle", "title": "Dynamic Circles" },
+        { "slug": "magnetic-focusing", "title": "Magnetic Focusing and Divergence" }
       ]
     },
     { "slug": "force-sudden-change", "title": "Can a Force Change Suddenly?" },

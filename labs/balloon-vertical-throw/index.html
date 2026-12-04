@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+    <script>if(location.protocol==='http:'&&/(^|\.)phylab\.uk$/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dropped from a Balloon · Vertical Projection</title>
+  <link rel="stylesheet" href="css/style.css?v=20260928d">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Kinematics · Vertical projection</p>
+      <h1>Dropped from a Rising Balloon</h1>
+      <p class="lede">A weight hangs from a balloon rising at a steady <i>v</i><sub>0</sub> = <b id="ledeV0">10</b> m/s. At a height <i>h</i> = <b id="ledeH">175</b> m the string suddenly breaks. How long does the weight take to reach the ground, and how fast is it moving when it lands? (Ignore air resistance; take <i>g</i> = <b id="ledeG">10</b> m/s².)</p>
+    </div>
+    <a class="back-link" href="/labs/">Back to Labs</a>
+  </header>
+
+  <main class="app">
+    <!-- Left column: parameters + predictions -->
+    <section class="panel controls-panel" aria-label="Controls">
+      <div class="block-heading"><h2>Initial conditions</h2><button id="resetExample" class="pill pill-button" type="button">Restore example values</button></div>
+      <div class="parameter"><label for="v0">Rising speed <i>v</i><sub>0</sub></label><div class="number-wrap"><input id="v0" type="number" min="0" max="30" step="1" value="10"><span>m/s</span></div><input id="v0Range" aria-label="Rising speed slider" type="range" min="0" max="30" step="1" value="10"></div>
+      <div class="parameter"><label for="h">Break height <i>h</i></label><div class="number-wrap"><input id="h" type="number" min="10" max="300" step="5" value="175"><span>m</span></div><input id="hRange" aria-label="Break height slider" type="range" min="10" max="300" step="5" value="175"></div>
+      <div class="parameter"><label for="g">Gravitational acceleration <i>g</i></label><div class="number-wrap"><select id="g"><option value="10" selected>10</option><option value="9.8">9.8</option></select><span>m/s²</span></div></div>
+      <p class="hint">Changing a value returns to the moment the string breaks; predictions and solution steps are recalculated.</p>
+
+      <div class="divider"></div>
+
+      <div class="quiz" id="quiz">
+        <div class="block-heading"><h2>Predict, then observe</h2><span class="pill" id="quizScore">0 / 3</span></div>
+        <fieldset class="question">
+          <legend>① Just after the string breaks, the weight’s velocity is…</legend>
+          <label class="choice"><input type="radio" name="q1" value="zero">zero: it starts falling at once</label>
+          <label class="choice"><input type="radio" name="q1" value="up">the same as the balloon’s, upward</label>
+          <label class="choice"><input type="radio" name="q1" value="down">downward</label>
+          <p class="feedback" id="fb1"></p>
+        </fieldset>
+        <div class="question">
+          <label for="ansT">② How long until the weight hits the ground?</label>
+          <div class="number-wrap answer"><input id="ansT" type="number" step="0.01" placeholder="?"><span>s</span></div>
+          <p class="feedback" id="fb2"></p>
+        </div>
+        <div class="question">
+          <label for="ansV">③ What is its landing speed?</label>
+          <div class="number-wrap answer"><input id="ansV" type="number" step="0.1" placeholder="?"><span>m/s</span></div>
+          <p class="feedback" id="fb3"></p>
+        </div>
+        <button id="checkAnswers" class="secondary-button" type="button">Check answers</button>
+      </div>
+    </section>
+
+    <!-- Middle column: animation -->
+    <section class="panel stage-panel">
+      <div class="stage-header">
+        <div><h2>Motion</h2><p>Ground frame · upward is positive · t = 0 when the string breaks · left: full view, right: close-up near the break</p></div>
+        <span id="phase" class="pill" role="status">Ready</span>
+      </div>
+      <canvas id="motion" aria-label="The balloon carries the weight up from the ground at constant speed; after the string breaks, the weight keeps moving up, slows to its highest point, then falls freely to the ground. Left: full view; right: close-up near the break; live values below">Your browser needs Canvas support to show the animation.</canvas>
+      <div class="transport">
+        <button id="play" class="primary-button" type="button">▶ Play</button>
+        <button id="skip" class="secondary-button" type="button">Jump to 2 s before the break</button>
+        <label class="playback">Speed<select id="rate"><option value="0.25">0.25 ×</option><option value="0.5">0.5 ×</option><option value="1">1 ×</option><option value="2" selected>2 ×</option></select></label>
+        <label class="check-row"><input type="checkbox" id="strobe" checked>Strobe (every 1 s)</label>
+        <label class="check-row"><input type="checkbox" id="arrow" checked>Velocity arrows</label>
+      </div>
+      <div class="timeline"><span id="timeLabel">0.00 s</span><input id="timeline" type="range" min="0" max="1000" value="0" step="1" aria-label="Timeline"><span id="durationLabel">—</span></div>
+      <p class="narrative" id="narrative">Click “Play”: the balloon lifts the weight from the ground at constant speed, and the string breaks at the break height.</p>
+      <div class="readouts">
+        <div><span>Time <i>t</i></span><strong id="rT">—</strong></div>
+        <div><span>Velocity <i>v</i> (up +)</span><strong id="rV">—</strong></div>
+        <div><span>Height <i>y</i></span><strong id="rY">—</strong></div>
+        <div><span>Displacement from break point <i>x</i></span><strong id="rS">—</strong></div>
+      </div>
+    </section>
+
+    <!-- Right column: graphs -->
+    <section class="panel graphs-panel">
+      <div class="graph-card">
+        <div class="stage-header"><div><h2><i>v</i>–<i>t</i> graph</h2><p><span class="key orange">Upward displacement (positive area)</span><span class="key blue">Downward displacement (negative area)</span></p></div><span class="unit">m/s</span></div>
+        <canvas id="vt" aria-label="Velocity against time: a straight line with slope −g"></canvas>
+      </div>
+      <div class="graph-card">
+        <div class="stage-header"><div><h2><i>y</i>–<i>t</i> graph</h2><p>Height against time (a parabola)</p></div><span class="unit">m</span></div>
+        <canvas id="yt" aria-label="Height against time: a parabola"></canvas>
+      </div>
+    </section>
+
+    <!-- Solution -->
+    <section class="panel solution-panel">
+      <div class="stage-header">
+        <div><h2>Solution</h2><p>Reveal step by step; each step jumps the animation to the matching moment.</p></div>
+        <div class="tabs" role="tablist">
+          <button role="tab" class="tab active" data-method="segment" aria-selected="true">In stages</button>
+          <button role="tab" class="tab" data-method="whole" aria-selected="false">In one go</button>
+        </div>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <div class="solution-actions">
+        <button id="nextStep" class="primary-button" type="button">Next step</button>
+        <button id="allSteps" class="secondary-button" type="button">Show all</button>
+        <button id="hideSteps" class="secondary-button" type="button">Hide</button>
+      </div>
+      <p class="model-note">Model: the weight is a point mass acted on by gravity only. After the break the balloon no longer affects the weight; it is drawn rising at its original speed for reference only.</p>
+    </section>
+  </main>
+
+  <script src="js/physics.js?v=20260928d"></script>
+  <script src="js/main.js?v=20260928d"></script>
+</body>
+</html>
