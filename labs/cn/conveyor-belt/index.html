@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>传送带模型互动演示</title>
+<style>
+/* 传送带模型：水平 + 倾斜。物体沿传送带做一维运动，数值积分（步长 2 ms），所有读数、图像、文字分析都来自同一条轨迹。 */
+:root{
+  --bg:#EDF1F0; --surface:#FFFFFF; --stage:#F7FAF9; --ink:#10252C; --muted:#546A72; --line:#CFDAD8;
+  --accent:#0E7C86; --accent-ink:#FFFFFF; --soft:#DCEEEF;
+  --c-v:#0E7C86; --c-f:#C0392B; --c-box:#E8A93B; --ok:#1E7B3A; --warn:#B3470F; --c-n:#6C4BB8;
+  --belt:#46545C; --belt-edge:#2F3A40; --pulley:#B8C4C8; --tick:#8A9BA3; --ground:#8A9A97;
+  --font-body:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;
+  --font-num:ui-monospace,'SF Mono',Consolas,'Courier New',monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0D1B20; --surface:#14262D; --stage:#102128; --ink:#E6EFEE; --muted:#93A9AF; --line:#284048;
+  --accent:#4FC3CC; --accent-ink:#082A2E; --soft:#1B3A41;
+  --c-v:#4FC3CC; --c-f:#FF7B6B; --c-box:#E3A04F; --ok:#7BD99A; --warn:#F0A36B; --c-n:#B79CFF;
+  --belt:#5B7079; --belt-edge:#3A4F57; --pulley:#2A3E45; --tick:#9FB4BA; --ground:#6E8581; color-scheme:dark;}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;margin:0;
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:28px;line-height:1.2;margin:0 0 4px;font-weight:700}
+.sub{color:var(--muted);margin:0 0 14px}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:15px;margin:0 0 6px;color:var(--muted);font-weight:600}
+i{font-family:'Times New Roman','Songti SC',serif;font-style:italic}
+sub{font-size:.72em;line-height:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.col{display:grid;gap:14px;min-width:0}
+.tabgroup{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:10px}
+.tabgroup:last-child{margin-bottom:0}
+.gname{flex:0 0 100%;font-size:14px;color:var(--muted);margin:0}
+.tab{appearance:none;border:1px solid var(--line);background:var(--stage);color:var(--ink);font:inherit;font-size:15px;
+  padding:6px 12px;border-radius:10px;cursor:pointer;min-height:48px;text-align:left;line-height:1.25}
+.tab small{display:block;color:var(--muted);font-size:12.5px}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tab[aria-pressed="true"] small{color:var(--accent-ink);opacity:.88}
+canvas{display:block;width:100%;background:var(--stage);border-radius:10px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;
+  padding:6px 16px;border-radius:9px;cursor:pointer;min-height:44px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);min-width:84px}
+select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:0 8px}
+label.chk{display:inline-flex;gap:6px;align-items:center;min-height:44px;font-size:15px}
+input[type=range]{flex:1 1 160px;min-width:120px;accent-color:var(--accent);height:44px;margin:0}
+.timeline{display:flex;align-items:center;gap:10px;margin-top:2px;font-family:var(--font-num);font-size:14px;color:var(--muted)}
+.narr{margin:8px 0 0;min-height:3em;font-size:15px}
+.phases{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ph{flex:1 1 0;min-width:128px;border-radius:8px;padding:5px 8px;font-size:13.5px;line-height:1.3;border:2px solid transparent;color:#fff}
+.ph b{display:block;font-size:14.5px}
+.ph.acc{background:#2E8B57}.ph.dec{background:#C0562B}.ph.uni{background:#3F6FB5}
+.ph.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.summary{font-size:17px;margin:0 0 4px}
+.summary b{color:var(--accent)}
+.prm{display:grid;grid-template-columns:96px minmax(86px,104px) 1fr;gap:6px 8px;align-items:center;margin-bottom:2px}
+.prm label{font-size:15px}
+.num{display:flex;align-items:center;gap:4px}
+.num input{width:64px;font:inherit;font-family:var(--font-num);font-size:15px;min-height:36px;border:1px solid var(--line);border-radius:8px;
+  padding:0 6px;background:var(--surface);color:var(--ink)}
+.num span{color:var(--muted);font-size:13px}
+.dirnote{grid-column:2 / -1;font-size:13px;color:var(--muted);margin-top:-4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{appearance:none;border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;padding:6px 10px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--soft);font-weight:700}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:8px}
+.cell{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--stage)}
+.cell .nm{font-size:13px;color:var(--muted)}
+.cell .val{font-family:var(--font-num);font-size:18px}
+.cell.wide{grid-column:1 / -1}
+.cell.wide .val{font-family:var(--font-body);font-size:15.5px}
+.note{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.ana ol{margin:0;padding-left:1.4em}
+.ana li{margin:0 0 6px}
+.key{font-family:var(--font-num);white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:6px}
+.step{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--stage);font-size:15px}
+.step b{display:block;margin-bottom:2px}
+.fm{font-family:'Times New Roman','Songti SC',serif;font-style:italic}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--muted);margin-top:6px}
+.legend i{font-style:normal}
+.dot{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>传送带模型互动演示</h1>
+  <p class="sub">必修第一册 · 水平传送带常见类型及物体运动情况（含倾斜传送带）。点上面的类型，播放、拖动时间轴；也可以直接改右边的参数。取 <i>g</i> = 10 m/s²。</p>
+
+  <section class="card" id="tabs" aria-label="选择情景"></section>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <p class="summary" id="summary">—</p>
+        <canvas id="stage" aria-label="传送带与物体的动画：物体在传送带上运动，箭头表示速度和摩擦力"></canvas>
+        <div class="ctrl">
+          <button class="btn primary" id="play">播放</button>
+          <button class="btn" id="reset">回到开始</button>
+          <label class="chk">速度
+            <select id="rate"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option><option value="2">2×</option></select>
+          </label>
+          <label class="chk"><input type="checkbox" id="vec" checked>显示速度和摩擦力箭头</label>
+        </div>
+        <div class="timeline"><span id="tl">0.00 s</span><input type="range" id="timeline" min="0" max="1000" value="0" step="1" aria-label="时间轴"><span id="tend">—</span></div>
+        <div class="phases" id="phases" aria-label="运动阶段"></div>
+        <p class="narr" id="narr" role="status"></p>
+        <div class="legend"><span><span class="dot" style="background:var(--c-v)"></span>物体速度</span><span><span class="dot" style="background:var(--c-f)"></span>物体受到的摩擦力</span><span><span class="dot" style="background:#fff;outline:1px solid var(--tick)"></span>传送带速度（带内白色箭头）</span></div>
+      </section>
+      <section class="card">
+        <h2>图像</h2>
+        <canvas id="gv" aria-label="速度—时间图像"></canvas>
+        <div style="height:10px"></div>
+        <canvas id="ga" aria-label="加速度—时间图像"></canvas>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <h2>参数</h2>
+        <div class="prm" id="params"></div>
+        <p class="note">改参数会回到开始。正方向：水平时向右，倾斜时沿斜面向上。倾角为 0° 就是水平传送带。</p>
+      </section>
+      <section class="card">
+        <h2>实时读数</h2>
+        <div class="read" id="read"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card ana" style="margin-top:14px">
+    <h2>这道题怎么分析</h2>
+    <ol id="ana"></ol>
+    <h3 style="margin-top:12px">通用四步</h3>
+    <div class="steps">
+      <div class="step"><b>① 判相对运动</b>物体相对传送带向前滑，滑动摩擦力就向后；向后滑，摩擦力就向前。摩擦力总是阻碍<i>相对</i>运动，不是阻碍物体运动。</div>
+      <div class="step"><b>② 求加速度</b>水平：<span class="fm">a = μg</span>。倾斜：<span class="fm">a = ±μg cosθ − g sinθ</span>，摩擦力沿斜面向上取正号。</div>
+      <div class="step"><b>③ 判共速</b>共速前位移 <span class="fm">x = (v² − v₀²) / 2a</span>，和传送带长度 <i>L</i> 比：不够长就“一直”加速（减速），够长就到共速。</div>
+      <div class="step"><b>④ 共速后</b>水平：无相对运动趋势，匀速。倾斜：<span class="fm">μ ≥ tanθ</span> 静摩擦力 = <span class="fm">mg sinθ</span>，一起匀速；<span class="fm">μ &lt; tanθ</span> 继续相对滑动，加速度换成另一个值。</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const G = 10, H = 0.002, MAXT = 60;
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 2) => (Math.abs(x) < 0.5 * Math.pow(10, -d) ? 0 : x).toFixed(d);
+
+/* ---------------- 情景 ---------------- */
+const PRESETS = [
+  // 水平：课本三类
+  {g:'h', id:'h1', name:'静止放上 · 较短', tag:'一直加速',      p:{theta:0,vb:4,v0:0,start:'L',L:1.5,mu:0.4,m:1}},
+  {g:'h', id:'h2', name:'静止放上 · 足够长', tag:'先加速后匀速', p:{theta:0,vb:2,v0:0,start:'L',L:6,mu:0.2,m:1}},
+  {g:'h', id:'h3', name:'v₀ > v · 较短', tag:'一直减速',         p:{theta:0,vb:3,v0:6,start:'L',L:3,mu:0.3,m:1}},
+  {g:'h', id:'h4', name:'v₀ > v · 足够长', tag:'先减速后匀速',   p:{theta:0,vb:3,v0:6,start:'L',L:8,mu:0.3,m:1}},
+  {g:'h', id:'h5', name:'v₀ = v', tag:'一直匀速',                p:{theta:0,vb:3,v0:3,start:'L',L:6,mu:0.3,m:1}},
+  {g:'h', id:'h6', name:'v₀ < v · 较短', tag:'一直加速',         p:{theta:0,vb:4,v0:1,start:'L',L:1.5,mu:0.3,m:1}},
+  {g:'h', id:'h7', name:'v₀ < v · 足够长', tag:'先加速后匀速',   p:{theta:0,vb:4,v0:1,start:'L',L:8,mu:0.3,m:1}},
+  {g:'h', id:'h8', name:'相向进入 · 较短', tag:'一直减速到左端', p:{theta:0,vb:2,v0:-3,start:'R',L:2,mu:0.2,m:1}},
+  {g:'h', id:'h9', name:'相向进入 · 足够长 · v₀ < v', tag:'减速、反向加速，回到右端', p:{theta:0,vb:3,v0:-2,start:'R',L:8,mu:0.2,m:1}},
+  {g:'h', id:'h10', name:'相向进入 · 足够长 · v₀ > v', tag:'减速、反向加速、匀速，回到右端', p:{theta:0,vb:2,v0:-4,start:'R',L:8,mu:0.2,m:1}},
+  // 倾斜
+  {g:'s', id:'s1', name:'向上传送 · μ ≥ tanθ · 较长', tag:'先加速后匀速', p:{theta:37,vb:2.4,v0:0,start:'L',L:6,mu:0.9,m:1}},
+  {g:'s', id:'s2', name:'向上传送 · μ ≥ tanθ · 较短', tag:'一直加速',     p:{theta:37,vb:2.4,v0:0,start:'L',L:2,mu:0.9,m:1}},
+  {g:'s', id:'s3', name:'向上传送 · μ < tanθ · 放不住', tag:'从上端放下，一直下滑', p:{theta:37,vb:2,v0:0,start:'R',L:6,mu:0.5,m:1}},
+  {g:'s', id:'s5', name:'向下传送 · μ < tanθ', tag:'一直加速（两个加速度）', p:{theta:37,vb:-4,v0:0,start:'R',L:8,mu:0.5,m:1}},
+  {g:'s', id:'s6', name:'向下传送 · μ ≥ tanθ', tag:'先加速后匀速',     p:{theta:37,vb:-4,v0:0,start:'R',L:8,mu:0.9,m:1}},
+  {g:'s', id:'s7', name:'向下传送 · v₀ > v · μ ≥ tanθ', tag:'先减速后匀速', p:{theta:37,vb:-4,v0:-6,start:'R',L:10,mu:0.9,m:1}},
+  {g:'s', id:'s8', name:'向下传送 · v₀ > v · μ < tanθ', tag:'一直加速',   p:{theta:37,vb:-4,v0:-6,start:'R',L:8,mu:0.5,m:1}},
+  {g:'s', id:'s9', name:'向上传送 · v₀ = v · μ ≥ tanθ', tag:'一直匀速', p:{theta:37,vb:2.4,v0:2.4,start:'L',L:6,mu:0.9,m:1}},
+  {g:'s', id:'s10', name:'向上传送 · v₀ > v · μ ≥ tanθ', tag:'先减速后匀速', p:{theta:37,vb:2.4,v0:4,start:'L',L:6,mu:0.9,m:1}},
+  {g:'s', id:'s11', name:'向下传送 · 物体冲上 · v₀ ≤ v', tag:'减速后返回，返回速度 v₀', p:{theta:37,vb:-4,v0:3,start:'L',L:10,mu:0.9,m:1}},
+  {g:'s', id:'s12', name:'向下传送 · 物体冲上 · v₀ > v', tag:'减速后返回，返回速度 v', p:{theta:37,vb:-4,v0:6,start:'L',L:10,mu:0.9,m:1}},
+  // 课本例题
+  {g:'e', id:'e1', name:'【例1】煤块', tag:'t = 3 s，痕迹 0.5 m', p:{theta:0,vb:1,v0:0,start:'L',L:2.5,mu:0.1,m:1}},
+  {g:'e', id:'e2', name:'练习3 快递传送带', tag:'t = 2.25 s', p:{theta:0,vb:2,v0:0,start:'L',L:4.25,mu:0.8,m:1}},
+  {g:'e', id:'e3', name:'【例2】倾斜向下', tag:'t = 4 s（a₁=10，a₂=2）', p:{theta:37,vb:-20,v0:0,start:'R',L:64,mu:0.5,m:8}},
+  {g:'e', id:'e4', name:'练习5 小炭块冲上斜面', tag:'a₁=10，a₂=2，再滑回', p:{theta:37,vb:2,v0:4,start:'L',L:20,mu:0.5,m:1}},
+];
+const GROUPS = {h:'水平传送带（对应课本三种类型）', s:'倾斜传送带（斜面上的情况）', e:'课本例题（专题强化9）'};
+const PARAMS = [
+  {k:'theta', label:'倾角 θ', unit:'°',    min:0,   max:45, step:1},
+  {k:'vb',    label:'传送带速度 v', unit:'m/s', min:-20, max:20,  step:0.1, dir:true},
+  {k:'v0',    label:'物体初速度 v₀', unit:'m/s', min:-20, max:20,  step:0.1, dir:true},
+  {k:'L',     label:'传送带长度 L', unit:'m',  min:1,   max:70, step:0.1},
+  {k:'mu',    label:'动摩擦因数 μ', unit:'',   min:0.05,max:1.2,step:0.01},
+  {k:'m',     label:'物体质量 m', unit:'kg',  min:0.5, max:10,  step:0.1},
+];
+
+let P = {theta:0,vb:2,v0:0,start:'L',L:6,mu:0.2,m:1};
+let activeId = null, sim = null;
+let tNow = 0, playing = false, lastTs = 0;
+
+/* ---------------- 数值模拟 ---------------- */
+function simulate(p) {
+  const th = p.theta * Math.PI / 180, sin = p.theta === 37 ? 0.6 : Math.sin(th), cos = p.theta === 37 ? 0.8 : Math.cos(th);   // 课本取 sin37°=0.6，cos37°=0.8
+  const ag = G * sin, fk = p.mu * G * cos, hold = p.mu * cos >= sin - 1e-9, vb = p.vb;
+  const N = Math.ceil(MAXT / H) + 2;
+  const S = new Float64Array(N), V = new Float64Array(N), A = new Float64Array(N), F = new Float64Array(N),
+        K = new Int8Array(N), R = new Float64Array(N), W = new Float64Array(N);
+  let s = p.start === 'R' ? p.L : 0, v = p.v0, rel = 0, wm = 0, i = 0, exit = null, a = 0, f = 0, k = 1;
+  for (;;) {
+    const vr = v - vb;
+    if (Math.abs(vr) < 1e-9) {
+      if (hold) { a = 0; f = ag; k = 2; } else { f = fk; a = f - ag; k = 1; }
+    } else { f = vr > 0 ? -fk : fk; a = f - ag; k = 1; }
+    S[i] = s; V[i] = v; A[i] = a; F[i] = f; K[i] = k; R[i] = rel; W[i] = wm;
+    if (i >= N - 2) break;
+    let vn = v + a * H;
+    if (k === 1 && hold && (v - vb) * (vn - vb) < 0) vn = vb;     // 共速：静摩擦接管
+    const vm = (v + vn) / 2;
+    s += vm * H; rel += Math.abs(vm - vb) * H; wm += f * vb * H; v = vn; i++;
+    if (s >= p.L) { s = p.L; exit = 'R'; }
+    else if (s <= 0) { s = 0; exit = 'L'; }
+    if (exit) { S[i] = s; V[i] = v; A[i] = a; F[i] = f; K[i] = k; R[i] = rel; W[i] = wm; break; }
+  }
+  const n = i + 1;
+  const out = {n, S, V, A, F, K, R, W, exit, tEnd: (n - 1) * H, ag, fk, hold, th, sin, cos};
+  out.segs = segments(out, p);
+  return out;
+}
+
+function segments(sm, p) {
+  const keyAt = i => {
+    if (sm.K[i] === 2) return 'c';
+    const a = sm.A[i], v = sm.V[i];
+    return a.toFixed(2) + '|' + (Math.abs(v) < 1e-6 ? 0 : Math.sign(v));
+  };
+  let segs = [], cur = null;
+  for (let i = 0; i < sm.n; i++) {
+    const key = keyAt(i);
+    if (!cur || cur.key !== key) { cur = {key, i0: i, i1: i}; segs.push(cur); } else cur.i1 = i;
+  }
+  for (let again = true; again && segs.length > 1;) {          // 太短的碎片并入邻段
+    again = false;
+    for (let j = 0; j < segs.length; j++) {
+      if (segs[j].i1 - segs[j].i0 < 4) {
+        const t = j > 0 ? segs[j - 1] : segs[j + 1];
+        t.i0 = Math.min(t.i0, segs[j].i0); t.i1 = Math.max(t.i1, segs[j].i1);
+        segs.splice(j, 1); again = true; break;
+      }
+    }
+    for (let j = segs.length - 1; j > 0; j--) if (segs[j].key === segs[j - 1].key) { segs[j - 1].i1 = segs[j].i1; segs.splice(j, 1); }
+  }
+  const pos = p.theta > 0 ? '沿斜面向上' : '向右', neg = p.theta > 0 ? '沿斜面向下' : '向左';
+  return segs.map(sg => {
+    const im = Math.floor((sg.i0 + sg.i1) / 2), v = sm.V[im], a = sm.A[im];
+    let word, cls;
+    if (sg.key === 'c') { word = '匀速'; cls = 'uni'; }
+    else if (a * v > 0) { word = '加速'; cls = 'acc'; }
+    else { word = '减速'; cls = 'dec'; }
+    const dir = Math.abs(v) < 1e-6 ? '' : v > 0 ? pos : neg;
+    return {...sg, word, cls, dir, a: sg.key === 'c' ? 0 : a, t0: sg.i0 * H, t1: sg.i1 * H, v0: sm.V[sg.i0], v1: sm.V[sg.i1]};
+  });
+}
+
+/* ---------------- 工具 ---------------- */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const incl = () => P.theta > 0;
+const POS = () => incl() ? '沿斜面向上' : '向右';
+const NEG = () => incl() ? '沿斜面向下' : '向左';
+const endName = e => e === 'R' ? (incl() ? '上端' : '右端') : (incl() ? '下端' : '左端');
+function idxAt(t) { return Math.max(0, Math.min(sim.n - 1, Math.round(t / H))); }
+function setupCanvas(c, h) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth;
+  c.style.height = h + 'px';
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  return {x, w, h};
+}
+
+/* ---------------- 舞台绘制 ---------------- */
+const stage = $('stage');
+function drawStage() {
+  const th = sim.th, sinT = sim.sin, cosT = sim.cos, L = P.L, r = 0.35, bh = 0.4, bw = 0.62;
+  const Wc = stage.clientWidth;
+  const Hc = Math.round(Math.min(470, Math.max(250, Wc * (0.5 + 0.5 * sinT))));
+  const {x, w, h} = setupCanvas(stage, Hc);
+  const Ytop = L * sinT + r + bh + 0.7, Ybot = -r;
+  const sc = Math.min(92, (w - 30) / (L * cosT + 2 * r), (h - 24) / (Ytop - Ybot));
+  const x0 = (w - (L * cosT + 2 * r) * sc) / 2 + r * sc;
+  const y0 = (h - (Ytop - Ybot) * sc) / 2 + Ytop * sc;
+  const i = idxAt(tNow), s = sim.S[i], v = sim.V[i], f = sim.F[i], k = sim.K[i];
+  const ink = css('--ink'), muted = css('--muted');
+
+  // 地面、倾角、支撑
+  x.save();
+  x.strokeStyle = css('--ground'); x.lineWidth = 2;
+  x.beginPath(); x.moveTo(x0 - (r + 0.2) * sc, y0 + r * sc); x.lineTo(x0 + (L * cosT + r + 0.2) * sc, y0 + r * sc); x.stroke();
+  if (th > 0) {
+    x.setLineDash([5, 5]); x.lineWidth = 1; x.strokeStyle = muted;
+    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (L * cosT + r) * sc, y0); x.moveTo(x0 + L * cosT * sc, y0); x.lineTo(x0 + L * cosT * sc, y0 + r * sc); x.stroke();
+    x.setLineDash([]);
+    x.beginPath(); x.arc(x0, y0, 46, 0, -th, true); x.stroke();
+    x.fillStyle = ink; x.font = '15px "Times New Roman",serif'; x.fillText('θ = ' + P.theta + '°', x0 + 52, y0 - 4);
+  }
+  x.restore();
+
+  // 传送带（在沿斜面的坐标系里画）
+  x.save(); x.translate(x0, y0); x.rotate(-th);
+  const U = u => u * sc, Y = wv => -wv * sc;
+  x.fillStyle = css('--belt'); x.strokeStyle = css('--belt-edge'); x.lineWidth = 2;
+  x.beginPath(); x.roundRect(U(-r), Y(r), U(L + 2 * r), U(2 * r), U(r)); x.fill(); x.stroke();
+  // 带面刻度（随带速移动；下回程方向相反）
+  x.strokeStyle = css('--tick'); x.lineWidth = 1.5;
+  const sp = 0.5, off = P.vb * tNow;
+  for (const [wv, dir, d0, d1] of [[r, 1, 0, 0.12], [-r, -1, 0, -0.12]]) {
+    let o = (((dir * off) % sp) + sp) % sp;
+    for (let u = o; u <= L + 1e-9; u += sp) { x.beginPath(); x.moveTo(U(u), Y(wv - (wv > 0 ? d1 : d1))); x.lineTo(U(u), Y(wv)); x.stroke(); }
+  }
+  // 带轮
+  for (const u of [0, L]) {
+    x.save(); x.translate(U(u), 0); x.fillStyle = css('--pulley'); x.strokeStyle = css('--belt-edge'); x.lineWidth = 2;
+    x.beginPath(); x.arc(0, 0, r * 0.78 * sc, 0, 7); x.fill(); x.stroke();
+    x.rotate(P.vb * tNow / (r * 0.78));
+    x.beginPath(); x.moveTo(-r * 0.62 * sc, 0); x.lineTo(r * 0.62 * sc, 0); x.moveTo(0, -r * 0.62 * sc); x.lineTo(0, r * 0.62 * sc); x.stroke();
+    x.restore();
+  }
+  // 带内白色箭头：传送带速度
+  if (Math.abs(P.vb) > 1e-9) arrow(x, U(L / 2 - P.vb * 0.09), 0, U(L / 2 + P.vb * 0.09), 0, '#fff', 3);
+  // 物体
+  const bx = U(s) - bw * sc / 2;
+  x.fillStyle = css('--c-box'); x.strokeStyle = ink; x.lineWidth = 2;
+  x.beginPath(); x.roundRect(bx, Y(r + bh), bw * sc, bh * sc, 4); x.fill(); x.stroke();
+  if ($('vec').checked) {
+    if (Math.abs(v) > 1e-6) arrow(x, U(s), Y(r + bh + 0.2), U(s + v * 0.17), Y(r + bh + 0.2), css('--c-v'), 3.5);
+    if (Math.abs(f) > 1e-6 && !(k === 2 && !incl())) arrow(x, U(s), Y(r + 0.06), U(s + f * 0.1), Y(r + 0.06), css('--c-f'), 3.5);
+  }
+  x.restore();
+
+  // 文字标签（不随斜面旋转）
+  const pt = (u, wv) => [x0 + (u * cosT - wv * sinT) * sc, y0 - (u * sinT + wv * cosT) * sc];
+  x.font = '14px ' + css('--font-body'); x.textBaseline = 'middle';
+  if ($('vec').checked) {
+    if (Math.abs(v) > 1e-6) { const [a, b] = pt(s + v * 0.17 + Math.sign(v) * 0.12, r + bh + 0.2); x.fillStyle = css('--c-v'); x.textAlign = v > 0 ? 'left' : 'right'; x.fillText('v物', a, b - 2 - (v > 0 ? 0 : 0)); }
+    if (Math.abs(f) > 1e-6 && !(k === 2 && !incl())) { const [a, b] = pt(s + f * 0.1 + Math.sign(f) * 0.12, r + 0.06); x.fillStyle = css('--c-f'); x.textAlign = f > 0 ? 'left' : 'right'; x.fillText('f', a, b); }
+  }
+  x.fillStyle = muted; x.textAlign = 'center';
+  x.textAlign = 'left'; x.textBaseline = 'top';
+  x.fillText('传送带速度 v = ' + fmt(Math.abs(P.vb), 1) + ' m/s' + (Math.abs(P.vb) < 1e-9 ? '（静止）' : '，' + (P.vb > 0 ? POS() : NEG())), 10, 8);
+  x.textBaseline = 'middle';
+}
+function arrow(x, x1, y1, x2, y2, color, lw) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  if (len < 2) return;
+  const ux = dx / len, uy = dy / len, hs = Math.min(10, len * 0.5);
+  x.save(); x.strokeStyle = color; x.fillStyle = color; x.lineWidth = lw; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2 - ux * hs * 0.6, y2 - uy * hs * 0.6); x.stroke();
+  x.beginPath(); x.moveTo(x2, y2); x.lineTo(x2 - ux * hs - uy * hs * 0.5, y2 - uy * hs + ux * hs * 0.5); x.lineTo(x2 - ux * hs + uy * hs * 0.5, y2 - uy * hs - ux * hs * 0.5); x.closePath(); x.fill();
+  x.restore();
+}
+
+/* ---------------- 图像 ---------------- */
+function drawGraph(c, arr, yLabel, extraLine) {
+  const {x, w, h} = setupCanvas(c, 150);
+  const padL = 46, padR = 12, padT = 14, padB = 24, T = Math.max(sim.tEnd, 0.01);
+  let lo = 0, hi = 0;
+  const step = Math.max(1, Math.floor(sim.n / 800));
+  for (let i = 0; i < sim.n; i += step) { lo = Math.min(lo, arr[i]); hi = Math.max(hi, arr[i]); }
+  if (extraLine !== undefined) { lo = Math.min(lo, extraLine); hi = Math.max(hi, extraLine); }
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.1; hi += pad; if (lo < 0) lo -= pad;
+  const X = t => padL + t / T * (w - padL - padR), Yy = val => padT + (hi - val) / (hi - lo) * (h - padT - padB);
+  x.strokeStyle = css('--line'); x.lineWidth = 1; x.fillStyle = css('--muted'); x.font = '12px ' + css('--font-num');
+  x.beginPath(); x.moveTo(padL, padT); x.lineTo(padL, h - padB); x.lineTo(w - padR, h - padB); x.stroke();
+  x.strokeStyle = css('--muted'); x.beginPath(); x.moveTo(padL, Yy(0)); x.lineTo(w - padR, Yy(0)); x.stroke();
+  x.textAlign = 'right'; x.textBaseline = 'middle';
+  x.fillText('0', padL - 6, Yy(0));
+  x.textBaseline = 'top'; if (Yy(0) - padT > 14) x.fillText(fmt(hi, 1), padL - 6, padT - 2);
+  x.textBaseline = 'bottom'; if (lo < 0) x.fillText(fmt(lo, 1), padL - 6, h - padB + 2);
+  x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText(fmt(T, 2) + ' s', w - padR - 16, h - padB + 5); x.fillText('t', padL + 6, h - padB + 5);
+  x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(yLabel, padL + 6, 0);
+  if (extraLine !== undefined) {
+    x.setLineDash([6, 4]); x.strokeStyle = css('--tick'); x.lineWidth = 2;
+    x.beginPath(); x.moveTo(padL, Yy(extraLine)); x.lineTo(w - padR, Yy(extraLine)); x.stroke(); x.setLineDash([]);
+  }
+  x.strokeStyle = yLabel[0] === 'v' ? css('--c-v') : css('--c-f'); x.lineWidth = 2.5; x.lineJoin = 'round';
+  x.beginPath();
+  for (let i = 0; i < sim.n; i += step) { const px = X(i * H), py = Yy(arr[i]); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+  x.lineTo(X((sim.n - 1) * H), Yy(arr[sim.n - 1])); x.stroke();
+  const cx = X(tNow), ci = idxAt(tNow);
+  x.strokeStyle = css('--ink'); x.lineWidth = 1; x.beginPath(); x.moveTo(cx, padT); x.lineTo(cx, h - padB); x.stroke();
+  x.fillStyle = css('--ink'); x.beginPath(); x.arc(cx, Yy(arr[ci]), 4, 0, 7); x.fill();
+}
+
+/* ---------------- 读数、阶段条、文字 ---------------- */
+function frictionText(i) {
+  const f = sim.F[i], k = sim.K[i], N = P.m * Math.abs(f);
+  if (k === 2) return incl() ? `静摩擦力 ${fmt(N, 1)} N，${POS()}` : '无摩擦力（0 N）';
+  return `滑动摩擦力 ${fmt(N, 1)} N，${f > 0 ? POS() : NEG()}`;
+}
+function updateReadouts() {
+  const i = idxAt(tNow), v = sim.V[i], a = sim.A[i], m = P.m;
+  const dist = Math.abs(sim.S[i] - (P.start === 'R' ? P.L : 0));
+  const rows = [
+    ['时间 t', fmt(i * H, 2) + ' s'], ['位移（对地）', fmt(dist, 2) + ' m'],
+    ['物体速度 v', fmt(v, 2) + ' m/s'], ['加速度 a', fmt(a, 2) + ' m/s²'],
+    ['相对滑动路程 Δx', fmt(sim.R[i], 2) + ' m'], ['动能 E<sub>k</sub>', fmt(0.5 * m * v * v, 2) + ' J'],
+    ['摩擦生热 Q', fmt(m * sim.fk * sim.R[i], 2) + ' J'], ['电机多做的功 W', fmt(m * sim.W[i], 2) + ' J'],
+  ];
+  $('read').innerHTML = rows.map(r => `<div class="cell"><div class="nm">${r[0]}</div><div class="val">${r[1]}</div></div>`).join('') +
+    `<div class="cell wide"><div class="nm">摩擦力</div><div class="val">${frictionText(i)}</div></div>`;
+  const t = i * H, segs = sim.segs;
+  document.querySelectorAll('.ph').forEach((el, j) => el.classList.toggle('on', t >= segs[j].t0 - 1e-9 && (t <= segs[j].t1 + 1e-9) && (j === segs.length - 1 || t < segs[j + 1].t0 - 1e-9)));
+  $('tl').textContent = fmt(t, 2) + ' s';
+  $('timeline').value = sim.tEnd > 0 ? Math.round(tNow / sim.tEnd * 1000) : 0;
+  const cur = segs.find((sg, j) => t >= sg.t0 - 1e-9 && (j === segs.length - 1 || t < segs[j + 1].t0 - 1e-9)) || segs[0];
+  let msg = `${cur.word}${cur.dir ? '（' + cur.dir + '运动）' : ''}：${frictionText(i)}，a = ${fmt(a, 2)} m/s²。`;
+  if (Math.abs(tNow - sim.tEnd) < 1e-9) msg += sim.exit ? ` 物体从${endName(sim.exit)}离开，速度 ${fmt(Math.abs(v), 2)} m/s（${v >= 0 ? POS() : NEG()}）。` : ' 已到 60 s，物体仍在传送带上。';
+  $('narr').textContent = msg;
+}
+function buildPhases() {
+  const T = Math.max(sim.tEnd, 0.01);
+  $('phases').innerHTML = sim.segs.map(sg => {
+    const d = Math.max(sg.t1 - sg.t0, 0.02);
+    const sub = sg.word === '匀速' ? (incl() ? '静摩擦力' : '无摩擦力') : `a = ${fmt(sg.a, 2)} m/s²`;
+    return `<div class="ph ${sg.cls}" style="flex-grow:${d / T}" title="${fmt(sg.t0, 2)}–${fmt(sg.t1, 2)} s"><b>${sg.word}${sg.dir ? ' · ' + sg.dir : ''}</b>${sub}<br>${fmt(sg.t0, 2)}–${fmt(sg.t1, 2)} s</div>`;
+  }).join('');
+  const sg = sim.segs, words = [];
+  sg.forEach((g, j) => {
+    let w = g.word;
+    if (g.word !== '匀速') {                       // 相邻两段同类（如两段减速）标出 a₁、a₂
+      let a = j, b = j;
+      while (a > 0 && sg[a - 1].word === g.word) a--;
+      while (b < sg.length - 1 && sg[b + 1].word === g.word) b++;
+      if (b > a) w += '（a' + '₁₂₃₄'[j - a] + '）';
+    }
+    words.push(w);
+  });
+  const head = sg.length === 1 ? (sg[0].word === '匀速' ? '一直匀速' : '一直' + sg[0].word) : words.join(' → ');
+  $('summary').innerHTML = `运动情况：<b>${head}</b>　${sim.exit ? '从' + endName(sim.exit) + '离开' : '60 s 内未离开'}`;
+  $('tend').textContent = fmt(sim.tEnd, 2) + ' s';
+}
+function analysis() {
+  const m = P.m, th = sim.th, sin = sim.sin, cos = sim.cos, mu = P.mu, vb = P.vb, v0 = P.v0, L = P.L;
+  const fk = sim.fk, ag = sim.ag, vr0 = v0 - vb, out = [];
+  const s0 = P.start === 'R' ? L : 0;
+  if (Math.abs(vr0) < 1e-9) {
+    out.push(`<b>开始就共速</b>（v₀ = v）。` + (incl()
+      ? (sim.hold ? `μ = ${fmt(mu)} ≥ tanθ = ${fmt((sin / cos))}，静摩擦力 f = mg sinθ = ${fmt(m * ag, 1)} N（${POS()}）刚好托住重力分力，一起匀速。`
+                  : `但 μ = ${fmt(mu)} &lt; tanθ = ${fmt((sin / cos))}，最大静摩擦力托不住，物体马上相对传送带下滑。`)
+      : '没有相对运动趋势，不受摩擦力，一起匀速。'));
+  } else {
+    const fdir = vr0 > 0 ? NEG() : POS();
+    out.push(`<b>判相对运动</b>：物体比传送带${vr0 > 0 ? '快' : '慢'}（v₀ − v = ${fmt(vr0, 1)} m/s），相对传送带向${vr0 > 0 ? POS() : NEG()}滑，所以受${fdir}的滑动摩擦力 <span class="key">f = μmg cosθ = ${fmt(m * fk, 2)} N</span>。`);
+    const a1 = sim.A[0];
+    out.push(`<b>求加速度</b>：<span class="key">a₁ = ${incl() ? '(±μ cosθ − sinθ)g' : 'μg'} = ${fmt(a1, 2)} m/s²</span>（${a1 >= 0 ? POS() : NEG()}）${a1 * vr0 < 0 ? '，使物体的速度向传送带速度靠拢。' : '。'}`);
+    const dx = (vb * vb - v0 * v0) / (2 * a1), tc = (vb - v0) / a1, pc = s0 + dx;
+    if (pc > 0 && pc < L) out.push(`<b>判共速</b>：一直按 a₁ 运动，到共速需 t₁ = ${fmt(tc, 2)} s，位移 x₁ = (v² − v₀²)/2a₁ = ${fmt(dx, 2)} m（${dx >= 0 ? POS() : NEG()}），落在传送带上，<b>能共速</b>。`);
+    else out.push(`<b>判共速</b>：要共速需位移 x₁ = (v² − v₀²)/2a₁ = ${fmt(dx, 2)} m（${dx >= 0 ? POS() : NEG()}），传送带这个方向只有 ${fmt(dx >= 0 ? L - s0 : s0, 2)} m，<b>共速前就离开了</b>，所以全程只有 a₁ 这一个加速度。`);
+    const reached = sim.K.subarray(0, sim.n).includes(2);
+    if (reached) {
+      out.push(incl()
+        ? (sim.hold ? `<b>共速后</b>：μ = ${fmt(mu)} ≥ tanθ = ${fmt((sin / cos))}，静摩擦力 f = mg sinθ = ${fmt(m * ag, 1)} N（${POS()}），一起匀速。`
+                    : `<b>共速后</b>：μ = ${fmt(mu)} &lt; tanθ = ${fmt((sin / cos))}，不能保持共速，继续相对滑动，加速度变成 <span class="key">a₂ = g(μ cosθ − sinθ) = ${fmt(G * (mu * cos - sin), 2)} m/s²</span>。`)
+        : '<b>共速后</b>：无相对运动趋势，不受摩擦力，匀速。');
+    } else if (incl() && !sim.hold) {
+      const seg2 = sim.segs.length > 1 ? sim.segs[sim.segs.length - 1] : null;
+      out.push(`<b>注意</b>：μ = ${fmt(mu)} &lt; tanθ = ${fmt((sin / cos))}，这条传送带永远托不住物体（不能保持共速）。` + (seg2 ? `越过共速后，摩擦力方向变了，加速度换成 a₂ = ${fmt(seg2.a, 2)} m/s²。` : ''));
+    }
+  }
+  const i = sim.n - 1, vE = sim.V[i];
+  out.push(`<b>结果</b>：用时 ${fmt(sim.tEnd, 2)} s，${sim.exit ? '从' + endName(sim.exit) + '离开，离开速度 ' + fmt(Math.abs(vE), 2) + ' m/s' : '60 s 内未离开'}；` +
+    `摩擦生热 Q = f·Δx = ${fmt(m * fk * sim.R[i], 2)} J；电机多做的功 W = ΔE<sub>k</sub> + ΔE<sub>p</sub> + Q = ${fmt(m * sim.W[i], 2)} J。`);
+  $('ana').innerHTML = out.map(t => `<li>${t}</li>`).join('');
+}
+
+/* ---------------- 界面 ---------------- */
+function buildTabs() {
+  $('tabs').innerHTML = Object.keys(GROUPS).map(g => `<div class="tabgroup"><p class="gname">${GROUPS[g]}</p>` +
+    PRESETS.filter(p => p.g === g).map(p => `<button class="tab" data-id="${p.id}" aria-pressed="false">${p.name}<small>${p.tag}</small></button>`).join('') + '</div>').join('');
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) choose(b.dataset.id, true); });
+}
+function buildParams() {
+  const el = $('params');
+  el.innerHTML = PARAMS.map(q => `<label for="n_${q.k}">${q.label}</label>
+    <div class="num"><input type="number" id="n_${q.k}" min="${q.min}" max="${q.max}" step="${q.step}"><span>${q.unit}</span></div>
+    <input type="range" id="r_${q.k}" min="${q.min}" max="${q.max}" step="${q.step}" aria-label="${q.label}">` +
+    (q.dir ? `<div class="dirnote" id="d_${q.k}"></div>` : '')).join('') +
+    `<label>物体放在</label><div class="seg" style="grid-column:2 / -1" id="startSeg"><button data-s="L" aria-pressed="true">左端 / 下端</button><button data-s="R" aria-pressed="false">右端 / 上端</button></div>`;
+  PARAMS.forEach(q => {
+    const n = $('n_' + q.k), r = $('r_' + q.k);
+    const apply = val => { val = Math.min(q.max, Math.max(q.min, parseFloat(val))); if (isNaN(val)) return; P[q.k] = val; activeId = null; refreshTabs(); rebuild(true); };
+    n.addEventListener('change', () => apply(n.value));
+    r.addEventListener('input', () => apply(r.value));
+  });
+  $('startSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; P.start = b.dataset.s; activeId = null; refreshTabs(); rebuild(true); });
+}
+function syncParams() {
+  PARAMS.forEach(q => { $('n_' + q.k).value = q.step < 1 ? (+P[q.k]).toFixed(q.step < 0.1 ? 2 : 1) : P[q.k]; $('r_' + q.k).value = P[q.k]; });
+  document.querySelectorAll('#startSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === P.start));
+  ['vb', 'v0'].forEach(k => {
+    const v = P[k];
+    $('d_' + k).textContent = Math.abs(v) < 1e-9 ? '＝ 0，静止' : '方向：' + (v > 0 ? POS() + ' ' + (incl() ? '↗' : '→') : NEG() + ' ' + (incl() ? '↙' : '←'));
+  });
+}
+function refreshTabs() { document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === activeId)); }
+function choose(id, auto) { P = {...PRESETS.find(p => p.id === id).p}; activeId = id; refreshTabs(); rebuild(true); if (auto) setPlaying(true); }
+function rebuild(reset) {
+  if (reset) { tNow = 0; setPlaying(false); }
+  sim = simulate(P); syncParams(); buildPhases(); analysis(); redraw();
+}
+function redraw() { drawStage(); drawGraph($('gv'), sim.V, 'v / (m·s⁻¹)　虚线：传送带速度', P.vb); drawGraph($('ga'), sim.A, 'a / (m·s⁻²)'); updateReadouts(); }
+function setPlaying(on) {
+  const end = sim ? sim.tEnd : 0;
+  if (on && tNow >= end - 1e-9) tNow = 0;
+  playing = on; lastTs = 0; $('play').textContent = on ? '暂停' : (tNow >= end - 1e-9 && tNow > 0 ? '重播' : '播放');
+  if (on) requestAnimationFrame(tick);
+}
+function tick(ts) {
+  if (!playing) return;
+  if (lastTs) tNow = Math.min(sim.tEnd, tNow + (ts - lastTs) / 1000 * parseFloat($('rate').value));
+  lastTs = ts; redraw();
+  if (tNow >= sim.tEnd - 1e-9) { playing = false; $('play').textContent = '重播'; return; }
+  requestAnimationFrame(tick);
+}
+
+$('play').addEventListener('click', () => setPlaying(!playing));
+$('reset').addEventListener('click', () => { tNow = 0; setPlaying(false); redraw(); });
+$('vec').addEventListener('change', redraw);
+$('timeline').addEventListener('input', e => { setPlaying(false); tNow = sim.tEnd * e.target.value / 1000; redraw(); $('play').textContent = '播放'; });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|SELECT|BUTTON|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!playing); } });
+new ResizeObserver(() => sim && redraw()).observe(document.querySelector('.wrap'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => sim && redraw());
+
+buildTabs(); buildParams(); choose('h2', false);
+window.__belt = {simulate, get P() { return P; }, choose, get sim() { return sim; }};
+})();
+</script>
+</body>
+</html>
