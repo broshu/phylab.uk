@@ -33,6 +33,10 @@ sub{font-size:.72em;line-height:0}
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
 @media (max-width:900px){.grid{grid-template-columns:1fr}}
 .col{display:grid;gap:14px;min-width:0}
+.card>summary{cursor:pointer;font-size:16px;min-height:32px}
+.hint2{grid-column:2 / -1;font-size:13.5px;margin-top:-4px;color:var(--muted)}
+.hint2 b{color:var(--ink)}
+.flip{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:2px 10px;border-radius:8px;cursor:pointer;margin-left:8px;min-height:30px}
 .tabgroup{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:10px}
 .tabgroup:last-child{margin-bottom:0}
 .gname{flex:0 0 100%;font-size:14px;color:var(--muted);margin:0}
@@ -90,9 +94,7 @@ input[type=range]{flex:1 1 160px;min-width:120px;accent-color:var(--accent);heig
 <body>
 <div class="wrap">
   <h1>传送带模型互动演示</h1>
-  <p class="sub">必修第一册 · 水平传送带常见类型及物体运动情况（含倾斜传送带）。点上面的类型，播放、拖动时间轴；也可以直接改右边的参数。取 <i>g</i> = 10 m/s²。</p>
-
-  <section class="card" id="tabs" aria-label="选择情景"></section>
+  <p class="sub">一条可以自由调节的传送带。拖动右边的滑块——<b>倾角、传送带的方向和速度、摩擦因数 μ、物体的初速度</b>——每改一次，物体就重新放上去。观察：物体怎么运动？摩擦力朝哪边？什么时候变？取 <i>g</i> = 10 m/s²。</p>
 
   <div class="grid">
     <div class="col">
@@ -124,7 +126,7 @@ input[type=range]{flex:1 1 160px;min-width:120px;accent-color:var(--accent);heig
       <section class="card">
         <h2>参数</h2>
         <div class="prm" id="params"></div>
-        <p class="note">改参数会回到开始。正方向：水平时向右，倾斜时沿斜面向上。倾角为 0° 就是水平传送带。</p>
+        <p class="note">改任何参数，物体都会重新放上去并播放。正方向：水平时向右，倾斜时沿斜面向上。倾角为 0° 就是水平传送带。</p>
       </section>
       <section class="card">
         <h2>实时读数</h2>
@@ -133,8 +135,12 @@ input[type=range]{flex:1 1 160px;min-width:120px;accent-color:var(--accent);heig
     </div>
   </div>
 
-  <section class="card ana" style="margin-top:14px">
-    <h2>这道题怎么分析</h2>
+  <details class="card" style="margin-top:14px"><summary><b>课本情景（可选）</b>：一键设成课本里的类型和例题</summary>
+    <div id="tabs" aria-label="选择情景" style="margin-top:10px"></div>
+  </details>
+
+  <details class="card ana" style="margin-top:14px"><summary><b>这次发生了什么？</b>受力分析和解题四步</summary>
+    <h2 style="margin-top:10px">这个过程怎么分析</h2>
     <ol id="ana"></ol>
     <h3 style="margin-top:12px">通用四步</h3>
     <div class="steps">
@@ -143,7 +149,7 @@ input[type=range]{flex:1 1 160px;min-width:120px;accent-color:var(--accent);heig
       <div class="step"><b>③ 判共速</b>共速前位移 <span class="fm">x = (v² − v₀²) / 2a</span>，和传送带长度 <i>L</i> 比：不够长就“一直”加速（减速），够长就到共速。</div>
       <div class="step"><b>④ 共速后</b>水平：无相对运动趋势，匀速。倾斜：<span class="fm">μ ≥ tanθ</span> 静摩擦力 = <span class="fm">mg sinθ</span>，一起匀速；<span class="fm">μ &lt; tanθ</span> 继续相对滑动，加速度换成另一个值。</div>
     </div>
-  </section>
+  </details>
 </div>
 
 <script>
@@ -196,7 +202,7 @@ const PARAMS = [
 
 let P = {theta:0,vb:2,v0:0,start:'L',L:6,mu:0.2,m:1};
 let activeId = null, sim = null;
-let tNow = 0, playing = false, lastTs = 0;
+let tNow = 0, playing = false, lastTs = 0, raf = 0;
 
 /* ---------------- 数值模拟 ---------------- */
 function simulate(p) {
@@ -483,18 +489,24 @@ function buildParams() {
   el.innerHTML = PARAMS.map(q => `<label for="n_${q.k}">${q.label}</label>
     <div class="num"><input type="number" id="n_${q.k}" min="${q.min}" max="${q.max}" step="${q.step}"><span>${q.unit}</span></div>
     <input type="range" id="r_${q.k}" min="${q.min}" max="${q.max}" step="${q.step}" aria-label="${q.label}">` +
-    (q.dir ? `<div class="dirnote" id="d_${q.k}"></div>` : '')).join('') +
+    (q.dir ? `<div class="dirnote"><span id="d_${q.k}"></span>${q.k === 'vb' ? '<button class="flip" id="flipVb" type="button">⇄ 反转方向（物体换到另一端放）</button>' : ''}</div>` : '') +
+    (q.k === 'mu' ? '<div class="hint2" id="muHint"></div>' : '')).join('') +
     `<label>物体放在</label><div class="seg" style="grid-column:2 / -1" id="startSeg"><button data-s="L" aria-pressed="true">左端 / 下端</button><button data-s="R" aria-pressed="false">右端 / 上端</button></div>`;
   PARAMS.forEach(q => {
     const n = $('n_' + q.k), r = $('r_' + q.k);
-    const apply = val => { val = Math.min(q.max, Math.max(q.min, parseFloat(val))); if (isNaN(val)) return; P[q.k] = val; activeId = null; refreshTabs(); rebuild(true); };
+    const apply = val => { val = Math.min(q.max, Math.max(q.min, parseFloat(val))); if (isNaN(val)) return; P[q.k] = val; activeId = null; refreshTabs(); rebuild(true); setPlaying(true); };
     n.addEventListener('change', () => apply(n.value));
     r.addEventListener('input', () => apply(r.value));
   });
-  $('startSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; P.start = b.dataset.s; activeId = null; refreshTabs(); rebuild(true); });
+  $('flipVb').addEventListener('click', () => { P.vb = -P.vb; P.start = P.start === 'L' ? 'R' : 'L'; activeId = null; refreshTabs(); rebuild(true); setPlaying(true); });
+  $('startSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; P.start = b.dataset.s; activeId = null; refreshTabs(); rebuild(true); setPlaying(true); });
 }
 function syncParams() {
   PARAMS.forEach(q => { $('n_' + q.k).value = q.step < 1 ? (+P[q.k]).toFixed(q.step < 0.1 ? 2 : 1) : P[q.k]; $('r_' + q.k).value = P[q.k]; });
+  const tn = sim ? sim.sin / sim.cos : 0;
+  $('muHint').innerHTML = P.theta > 0
+    ? `tanθ = ${fmt(tn)}，μ = ${fmt(P.mu)} → <b>${P.mu >= tn - 1e-9 ? 'μ ≥ tanθ：共速后静摩擦力能把物体“留住”' : 'μ &lt; tanθ：共速后也留不住，物体继续相对传送带滑'}</b>`
+    : '水平时摩擦力只有一个任务：让物体和传送带的速度变成一样。';
   document.querySelectorAll('#startSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === P.start));
   ['vb', 'v0'].forEach(k => {
     const v = P[k];
@@ -512,14 +524,14 @@ function setPlaying(on) {
   const end = sim ? sim.tEnd : 0;
   if (on && tNow >= end - 1e-9) tNow = 0;
   playing = on; lastTs = 0; $('play').textContent = on ? '暂停' : (tNow >= end - 1e-9 && tNow > 0 ? '重播' : '播放');
-  if (on) requestAnimationFrame(tick);
+  cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(tick);
 }
 function tick(ts) {
   if (!playing) return;
   if (lastTs) tNow = Math.min(sim.tEnd, tNow + (ts - lastTs) / 1000 * parseFloat($('rate').value));
   lastTs = ts; redraw();
   if (tNow >= sim.tEnd - 1e-9) { playing = false; $('play').textContent = '重播'; return; }
-  requestAnimationFrame(tick);
+  raf = requestAnimationFrame(tick);
 }
 
 $('play').addEventListener('click', () => setPlaying(!playing));
@@ -530,7 +542,8 @@ document.addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|SE
 new ResizeObserver(() => sim && redraw()).observe(document.querySelector('.wrap'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => sim && redraw());
 
-buildTabs(); buildParams(); choose('h2', false);
+buildTabs(); buildParams();
+P = {theta:20, vb:3, v0:0, start:'L', L:8, mu:0.5, m:1}; rebuild(true); setPlaying(true);
 window.__belt = {simulate, get P() { return P; }, choose, get sim() { return sim; }};
 })();
 </script>
