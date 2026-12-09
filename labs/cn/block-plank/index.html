@@ -24,16 +24,15 @@
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;margin:0;
   padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
-.wrap{max-width:1180px;margin:0 auto}
+.wrap{max-width:1500px;margin:0 auto}
 h1{font-size:28px;line-height:1.2;margin:0 0 4px;font-weight:700}
 .sub{color:var(--muted);margin:0 0 14px}
 h2{font-size:17px;margin:0 0 8px}
 i{font-family:'Times New Roman','Songti SC',serif;font-style:italic}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
-.col{display:grid;gap:14px;min-width:0}
-@media (max-width:900px){.grid{grid-template-columns:1fr}.col{display:contents}}
-#cStage{order:1}#cPreset{order:2}#cParam{order:3}#cRead{order:4}#cPlot{order:5}#cLog{order:6}#cAna{order:7}#cPred{order:8}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
+.tl{font-family:var(--font-num);font-size:14px;color:var(--muted);min-width:7.5em}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
 canvas{display:block;width:100%;background:var(--stage);border-radius:10px}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;
@@ -89,86 +88,46 @@ details.card>summary{cursor:pointer;font-size:16px;min-height:32px;font-weight:6
 <h1>板块模型：滑块与木板</h1>
 <p class="sub">滑块 <i>m</i> 放在木板 <i>M</i> 上，木板放在水平地面上。可调各接触面的 <i>μ</i>，外力可以作用在 <i>M</i> 或 <i>m</i>，也可以改成给物体一个初速度。取 <i>g</i> = 10 m/s²，向右为正。</p>
 
+<section class="card" id="cStage">
+  <canvas id="stage" role="img" aria-label="滑块与木板运动动画"></canvas>
+  <div class="ctrl">
+    <button class="btn primary" id="play">▶ 开始</button>
+    <button class="btn" id="reset">↺ 重置</button>
+    <select id="speed" aria-label="播放速度">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <select id="frame" aria-label="参考系">
+      <option value="ground" selected>参考系：地面</option><option value="plank">参考系：木板</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="showF" checked>受力箭头</label>
+    <label class="chk"><input type="checkbox" id="showV">速度箭头</label>
+    <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="时间轴" style="flex:1 1 200px">
+    <span class="tl" id="tlabel">t = 0.00 s</span>
+  </div>
+</section>
+
 <div class="grid">
-  <div class="col">
-    <section class="card" id="cStage">
-      <canvas id="stage" role="img" aria-label="滑块与木板运动动画"></canvas>
-      <div class="ctrl">
-        <button class="btn primary" id="play">▶ 开始</button>
-        <button class="btn" id="reset">↺ 重置</button>
-        <select id="speed" aria-label="播放速度">
-          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
-          <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
-        </select>
-        <label class="chk"><input type="checkbox" id="showF" checked>受力箭头</label>
-        <label class="chk"><input type="checkbox" id="showV">速度箭头</label>
-      </div>
-      <div class="timeline"><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="时间轴"><span id="tlabel">t = 0.00 s</span></div>
-      <p class="narr" id="narr"></p>
-    </section>
-    <section class="card" id="cPlot">
-      <div class="tabs" id="plotTabs">
-        <button data-k="v" aria-pressed="true">v–t 速度</button>
-        <button data-k="a" aria-pressed="false">a–t 加速度</button>
-        <button data-k="f" aria-pressed="false">f–t 摩擦力</button>
-      </div>
-      <canvas id="plot" role="img" aria-label="运动图像"></canvas>
-    </section>
-    <section class="card" id="cLog">
-      <h2>过程记录</h2>
-      <ol class="log" id="log"></ol>
-      <div class="empty" id="logEmpty">按“开始”后，这里会依次记下：相对滑动、共速、滑落、静止……</div>
-    </section>
-  </div>
-
-  <div class="col">
-    <section class="card" id="cPreset">
-      <h2>典型情景</h2>
-      <div class="presets" id="presets"></div>
-    </section>
-
-    <section class="card" id="cParam">
-      <h2>参数</h2>
-      <div id="pBase"></div>
-      <div class="hr"></div>
-      <div class="row"><span class="lab">驱动方式</span>
-        <div class="seg" id="segMode"><button data-v="F">外力 F</button><button data-v="v">初速度 v₀</button></div></div>
-      <div class="row"><span class="lab" id="tgtLab">力作用在</span>
-        <div class="seg" id="segTarget"><button data-v="M">木板 M</button><button data-v="m">滑块 m</button></div></div>
-      <div class="row"><span class="lab">方向</span>
-        <div class="seg" id="segDir"><button data-v="1">向右 →</button><button data-v="-1">向左 ←</button></div></div>
-      <div id="pDrive"></div>
-    </section>
-
-    <section class="card" id="cRead">
-      <h2>读数</h2>
-      <table class="rd">
-        <thead><tr><th></th><th>位移 x/m</th><th>速度 v/(m/s)</th><th>加速度 a/(m/s²)</th></tr></thead>
-        <tbody>
-          <tr><th><span class="dot" style="background:var(--c-box)"></span>滑块 <i>m</i></th><td id="r_xm"></td><td id="r_vm"></td><td id="r_am"></td></tr>
-          <tr><th><span class="dot" style="background:var(--c-v)"></span>木板 <i>M</i></th><td id="r_xM"></td><td id="r_vM"></td><td id="r_aM"></td></tr>
-        </tbody>
-      </table>
-      <table class="rd" style="margin-top:8px">
-        <tbody>
-          <tr><th>m 相对 M 的位移</th><td id="r_rel"></td><td class="l">相对速度 <span id="r_u" style="font-family:var(--font-num);color:var(--ink)"></span> m/s</td></tr>
-          <tr><th id="r_f1n">m 受摩擦力</th><td id="r_f1"></td><td class="l" id="r_f1k"></td></tr>
-          <tr><th>M 受 m 的摩擦力</th><td id="r_f1p"></td><td class="l" id="r_f1pk"></td></tr>
-          <tr><th>M 受地面摩擦力</th><td id="r_f2"></td><td class="l" id="r_f2k"></td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <details class="card ana" id="cAna">
-      <summary>临界条件分析</summary>
-      <div id="ana"></div>
-    </details>
-
-    <details class="card ana" id="cPred">
-      <summary>完整过程预测（老师用，会直接给出结果）</summary>
-      <div id="pred"></div>
-    </details>
-  </div>
+  <section class="card" id="cParam">
+    <h2>参数</h2>
+    <div id="pBase"></div>
+    <div class="hr"></div>
+    <div class="row"><span class="lab">驱动方式</span>
+      <div class="seg" id="segMode"><button data-v="F">外力 F</button><button data-v="v">初速度 v₀</button></div></div>
+    <div class="row"><span class="lab" id="tgtLab">力作用在</span>
+      <div class="seg" id="segTarget"><button data-v="M">木板 M</button><button data-v="m">滑块 m</button></div></div>
+    <div class="row"><span class="lab">方向</span>
+      <div class="seg" id="segDir"><button data-v="1">向右 →</button><button data-v="-1">向左 ←</button></div></div>
+    <div id="pDrive"></div>
+  </section>
+  <section class="card" id="cPlot">
+    <div class="tabs" id="plotTabs">
+      <button data-k="v" aria-pressed="true">v–t 速度</button>
+      <button data-k="a" aria-pressed="false">a–t 加速度</button>
+      <button data-k="f" aria-pressed="false">f–t 摩擦力</button>
+    </div>
+    <canvas id="plot" role="img" aria-label="运动图像"></canvas>
+  </section>
 </div>
 </div>
 
@@ -177,9 +136,9 @@ details.card>summary{cursor:pointer;font-size:16px;min-height:32px;font-weight:6
 /* ================= 物理引擎 ================= */
 const G = 10, DT = 0.002, SAMPLE = 5, TMAX = 15, EPS = 1e-9;
 const BW = 0.6, BH = 0.5, PH = 0.36;           // 滑块宽/高、木板厚度（m，仅用于绘图和脱离判定）
-const P = { m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 4, pos: 100, mode: 'F', target: 'M', dir: 1, F: 24, v0: 4 };
+const P = { m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 4, pos: 100, mode: 'F', target: 'M', dir: 1, F: 24, v0: 4, frame: 'ground' };
 
-const view = () => Math.max(8, P.L + 3.5);        // 画面宽度（m）
+const view = () => Math.max(16, P.L + 8);          // 画面宽度（m）：横向铺满，运动距离更远
 
 // 单个物体在地面上：外力 F，最大静摩擦 fmax，当前速度 v。返回 [加速度, 摩擦力, 是否滑动摩擦]
 function bodyAcc(v, F, fmax, mass) {
@@ -189,13 +148,26 @@ function bodyAcc(v, F, fmax, mass) {
   return [(F + f) / mass, f, false];
 }
 
+// 镜头：地面参考系下固定不动，木板快跑出画面时才平移；木板参考系下始终跟着木板
+function initCam() {
+  if (P.frame === 'plank') return P.L / 2 - view() / 2;
+  return P.dir >= 0 ? -0.6 : P.L + 0.6 - view();
+}
+function stepCam(cam, s) {
+  if (P.frame === 'plank') return s.xM + P.L / 2 - view() / 2;
+  const right = s.xM + P.L, hi = cam + view() * 0.94, lo = cam + view() * 0.04;
+  if (right > hi) return cam + (right - hi);
+  if (s.xM < lo) return cam - (lo - s.xM);
+  return cam;
+}
 function initState() {
   const rc = BW / 2 + P.pos / 100 * (P.L - BW);   // 滑块中心到木板左端的距离
   const S = { n: 0, t: 0, xM: 0, vM: 0, xm: rc, vm: 0, rc0: rc, off: false, offT: 0, offSide: '',
-              mode: null, stuck: true, slipSign: 0, cam: P.L / 2 - view() / 2, fin: false, r: null };
+              mode: null, stuck: true, slipSign: 0, cam: 0, fin: false, r: null };
   if (P.mode === 'v') { const v = P.dir * P.v0; if (P.target === 'M') S.vM = v; else S.vm = v; }
   S.stuck = S.vm === S.vM;
   S.slipSign = Math.sign(S.vm - S.vM);
+  S.cam = initCam();
   return S;
 }
 
@@ -275,8 +247,7 @@ function advance(S, ev) {
       ev && ev(S.t, `m 从木板${S.offSide}端滑落（相对木板滑行 ${f(Math.abs(c - S.rc0))} m），此后在地面上运动。`);
     }
   }
-  const mid = S.xM + P.L / 2, lo = S.cam + view() * 0.22, hi = S.cam + view() * 0.5;   // 镜头跟随木板
-  if (mid < lo) S.cam -= lo - mid; else if (mid > hi) S.cam += mid - hi;
+  S.cam = stepCam(S.cam, S);
 }
 
 function start(S, ev) {
@@ -295,22 +266,19 @@ function simulate() {                              // 不播放，直接算完�
 }
 
 /* ================= 状态与历史 ================= */
-let S, hist = [], events = [], playing = false, shown = 0, live = true, acc = 0, lastTs = 0;
-const evPush = (t, text) => events.push({ t, text });
+let S, hist = [], playing = false, shown = 0, live = true, acc = 0, lastTs = 0;
 const snap = (s) => Object.assign({}, s);
 
 function reset(keepPlaying) {
-  S = initState(); hist = []; events = [];
-  start(S, evPush);
+  S = initState(); hist = [];
+  start(S, null);
   hist.push(snap(S)); shown = 0; live = true; acc = 0;
   playing = !!keepPlaying;
-  refreshStatic();
 }
 
 function setPlaying(p) {
   if (p && live === false) {                       // 从时间轴中间继续：丢弃“未来”
     S = snap(hist[shown]); hist.length = shown + 1;
-    events = events.filter((e) => e.t <= S.t + 1e-9);
     live = true; acc = 0;
   }
   if (p && S.fin) { reset(true); return; }
@@ -365,23 +333,6 @@ function syncUI() {
   $('#tgtLab').textContent = P.mode === 'F' ? '力作用在' : '初速度属于';
 }
 
-const PRESETS = [
-  { n: '拉木板：一起加速', s: 'F = 12 N，板块相对静止', p: { mode: 'F', target: 'M', dir: 1, F: 12, m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 3, pos: 100 } },
-  { n: '拉木板：滑块滑落', s: 'F = 24 N，大于临界值', p: { mode: 'F', target: 'M', dir: 1, F: 24, m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 4, pos: 100 } },
-  { n: '拉滑块：一起加速', s: 'F = 4 N，刚好带动木板', p: { mode: 'F', target: 'm', dir: 1, F: 4, m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 3, pos: 50 } },
-  { n: '拉滑块：滑块滑落', s: 'F = 8 N，m 从左端出发', p: { mode: 'F', target: 'm', dir: 1, F: 8, m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 3, pos: 0 } },
-  { n: '拉滑块：木板不动', s: 'μ₂ 较大，木板始终静止', p: { mode: 'F', target: 'm', dir: 1, F: 8, m: 1, M: 2, mu1: 0.4, mu2: 0.2, L: 3, pos: 0 } },
-  { n: '滑块冲上木板（地面光滑）', s: 'v₀ = 6 m/s，动量守恒', p: { mode: 'v', target: 'm', dir: 1, v0: 6, m: 1, M: 2, mu1: 0.3, mu2: 0, L: 6, pos: 0 } },
-  { n: '木板带着滑块滑动（地面光滑）', s: 'M 初速度 6 m/s，m 静放', p: { mode: 'v', target: 'M', dir: 1, v0: 6, m: 1, M: 2, mu1: 0.3, mu2: 0, L: 6, pos: 100 } },
-  { n: '滑块冲上木板（地面粗糙）', s: '共速后一起减速到停', p: { mode: 'v', target: 'm', dir: 1, v0: 8, m: 1, M: 2, mu1: 0.4, mu2: 0.1, L: 8, pos: 0 } },
-];
-PRESETS.forEach((pr) => {
-  const b = document.createElement('button'); b.className = 'pbtn';
-  b.innerHTML = `${pr.n}<small>${pr.s}</small>`;
-  b.addEventListener('click', () => { Object.assign(P, pr.p); syncUI(); reset(false); });
-  $('#presets').append(b);
-});
-
 /* ================= 绘制 ================= */
 const stage = { cv: $('#stage'), w: 0, h: 0 }, plot = { cv: $('#plot'), w: 0, h: 0 };
 let plotKey = 'v';
@@ -424,7 +375,7 @@ function rrect(c, x, y, w, h, r) {
 }
 
 function drawStage(v) {
-  fit(stage, (w) => Math.min(320, Math.max(230, w * 0.36)));
+  fit(stage, (w) => Math.min(300, Math.max(220, w * 0.26)));
   const { c, w: W, h: H } = stage, C = colors();
   const s = W / view(), gy = H * 0.7, X = (wx) => (wx - v.cam) * s;
   c.clearRect(0, 0, W, H); c.fillStyle = C.bg; c.fillRect(0, 0, W, H);
@@ -456,8 +407,10 @@ function drawStage(v) {
   // 滑块（脱离后落到地面）
   const dk = v.off ? Math.min(1, (v.t - v.offT) / 0.25) : 0, bBot = pTop + dk * dk * (gy - pTop), bTop = bBot - BH * s;
   const bx = X(v.xm), bw = BW * s;
-  c.setLineDash([4, 3]); c.strokeStyle = C.muted; c.lineWidth = 1;                // 初始位置（跟着木板走）
-  c.strokeRect(X(v.xM + v.rc0) - bw / 2, pTop - BH * s, bw, BH * s); c.setLineDash([]);
+  c.save(); c.globalAlpha = 0.3; c.setLineDash([5, 4]);                            // 初始位置（半透明，固定在地面上）
+  rrect(c, X(0), pTop, pW, PH * s, 3); c.fillStyle = C.plank; c.fill(); c.strokeStyle = C.pe; c.lineWidth = 1.5; c.stroke();
+  rrect(c, X(v.rc0) - bw / 2, pTop - BH * s, bw, BH * s, 3); c.fillStyle = C.box; c.fill(); c.strokeStyle = C.ink; c.stroke();
+  c.restore();
   rrect(c, bx - bw / 2, bTop, bw, BH * s, 3); c.fillStyle = C.box; c.fill(); c.strokeStyle = C.ink; c.globalAlpha = 0.55; c.lineWidth = 1.5; c.stroke(); c.globalAlpha = 1;
   c.fillStyle = '#10252C'; c.font = "italic 14px 'Times New Roman',serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('m', bx, bTop + BH * s / 2 + 1);
 
@@ -504,7 +457,7 @@ const SERIES = {
 const getVal = (h, key) => (key === 'vM' || key === 'vm') ? h[key] : h.r[key];
 
 function drawPlot(shownT) {
-  fit(plot, (w) => Math.min(260, Math.max(190, w * 0.3)));
+  fit(plot, (w) => Math.min(300, Math.max(200, w * 0.4)));
   const { c, w: W, h: H } = plot, C = colors(), def = SERIES[plotKey];
   const ml = 48, mr = 12, mt = 26, mb = 24;
   c.clearRect(0, 0, W, H); c.fillStyle = C.bg; c.fillRect(0, 0, W, H);
@@ -545,112 +498,31 @@ function drawPlot(shownT) {
   c.beginPath(); c.moveTo(TX(shownT), mt); c.lineTo(TX(shownT), H - mb); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
 }
 
-/* ================= 读数、文字 ================= */
-const vec = (x) => x > 1e-9 ? '→ ' + f(x, 2) + ' N' : x < -1e-9 ? '← ' + f(-x, 2) + ' N' : '0 N';
-function narrative(v) {
-  const r = v.r; if (!r) return '';
-  const fk = (k) => k ? '滑动摩擦力' : '静摩擦力';
-  if (v.off) return `m 已从木板${v.offSide}端滑落，在地面上继续运动，受地面摩擦力 ${vec(r.fb)}；木板受地面摩擦力 ${vec(r.fg)}。`;
-  if (r.mode === 'stick') {
-    const st = v.vM === 0 && r.aM === 0 ? '整体静止' : `一起运动，a = ${f(r.aM)} m/s²`;
-    return `m、M 相对静止，${st}。m 需要的静摩擦力 f₁ = ${vec(r.fb)}（最大 ${f(P.mu1 * P.m * G)} N）；M 受地面${fk(r.fgK)} f₂ = ${vec(r.fg)}。`;
-  }
-  const d = r.slipSign > 0 ? '右' : '左';
-  return `m 相对 M 向${d}滑动：m 受滑动摩擦力 f₁ = ${vec(r.fb)}，a_m = ${f(r.am)} m/s²；M 受 m 的摩擦力 ${vec(-r.fb)} 和地面${fk(r.fgK)} f₂ = ${vec(r.fg)}，a_M = ${f(r.aM)} m/s²。`;
-}
-function readouts(v) {
-  const r = v.r, set = (id, t) => { $(id).textContent = t; };
-  set('#r_xm', f(v.xm - v.rc0)); set('#r_vm', f(v.vm)); set('#r_am', f(r.am));
-  set('#r_xM', f(v.xM)); set('#r_vM', f(v.vM)); set('#r_aM', f(r.aM));
-  set('#r_rel', f(v.xm - v.xM - v.rc0)); set('#r_u', f(v.vm - v.vM));
-  if (v.off) {
-    set('#r_f1n', 'm 受地面摩擦力'); set('#r_f1', vec(r.fb)); set('#r_f1k', r.fbK ? '滑动摩擦' : '静摩擦');
-    set('#r_f1p', '—'); set('#r_f1pk', 'm 已离开木板');
-  } else {
-    set('#r_f1n', 'm 受木板摩擦力'); set('#r_f1', vec(r.fb)); set('#r_f1k', r.fbK ? `滑动摩擦（= μ₁mg）` : `静摩擦（最大 ${f(P.mu1 * P.m * G)} N）`);
-    set('#r_f1p', vec(-r.fb)); set('#r_f1pk', '与上一行是作用力与反作用力');
-  }
-  set('#r_f2', vec(r.fg)); set('#r_f2k', r.fgK ? '滑动摩擦（= μ₂N）' : '静摩擦');
-}
-function renderLog(t) {
-  const vis = events.filter((e) => e.t <= t + 1e-9), key = events.length + ':' + vis.length;
-  if (renderLog.key === key) return; renderLog.key = key;
-  $('#log').replaceChildren(...vis.map((e) => { const li = document.createElement('li');
-    li.innerHTML = `<span class="tt">t = ${f(e.t)} s</span>`; li.append(e.text); return li; }));
-  $('#logEmpty').style.display = vis.length > 1 || (vis.length === 1 && events.length > 1) ? 'none' : (vis.length ? 'none' : '');
-}
-
-function analysis() {
-  const m = P.m, M = P.M, f1 = P.mu1 * m * G, f2 = P.mu2 * (M + m) * G, A = [];
-  let h = `<p>最大静摩擦（视作等于滑动摩擦）：m–M 之间 f₁max = μ₁mg = <b>${f(f1)} N</b>；M–地面 f₂max = μ₂(M+m)g = <b>${f(f2)} N</b>。<br>
-    靠摩擦力，m 最多获得的加速度 a₁max = μ₁g = <b>${f(P.mu1 * G)} m/s²</b>。</p>`;
-  if (P.mode === 'F') {
-    const F = P.F, li = (cur, t) => `<li class="${cur ? 'cur' : ''}">${t}${cur ? '　◀ 当前' : ''}</li>`;
-    if (P.target === 'M') {
-      const Fc = (P.mu1 + P.mu2) * (M + m) * G;
-      h += `<p>力作用在木板 <i>M</i> 上：</p><ul>` +
-        li(F <= f2, `F ≤ μ₂(M+m)g = ${f(f2)} N：整体不动。`) +
-        li(F > f2 && F <= Fc, `${f(f2)} N < F ≤ (μ₁+μ₂)(M+m)g = ${f(Fc)} N：m、M 相对静止，一起加速，a = (F − f₂)/(M+m)${F > f2 && F <= Fc ? ' = ' + f((F - f2) / (M + m)) + ' m/s²' : ''}。`) +
-        li(F > Fc, `F > ${f(Fc)} N：相对滑动，a_m = μ₁g = ${f(P.mu1 * G)} m/s²，a_M = (F − μ₁mg − μ₂(M+m)g)/M${F > Fc ? ' = ' + f((F - f1 - f2) / M) + ' m/s²' : ''}。`) + '</ul>';
-    } else if (f1 <= f2 + 1e-9) {
-      h += `<p>力作用在滑块 <i>m</i> 上，且 f₁max ≤ f₂max（m 对 M 的摩擦力永远带不动木板）：</p><ul>` +
-        li(F <= f1, `F ≤ μ₁mg = ${f(f1)} N：m 与 M 都不动，静摩擦力 = F。`) +
-        li(F > f1, `F > ${f(f1)} N：m 在木板上滑动，a_m = (F − μ₁mg)/m${F > f1 ? ' = ' + f((F - f1) / m) + ' m/s²' : ''}；木板始终静止。`) + '</ul>';
-    } else {
-      const Fc = f2 + (f1 - f2) * (M + m) / M;
-      h += `<p>力作用在滑块 <i>m</i> 上，f₁max &gt; f₂max（滑块能带动木板）：</p><ul>` +
-        li(F <= f2, `F ≤ μ₂(M+m)g = ${f(f2)} N：整体不动。`) +
-        li(F > f2 && F <= Fc, `${f(f2)} N < F ≤ ${f(Fc)} N：m、M 相对静止，一起加速，a = (F − f₂)/(M+m)${F > f2 && F <= Fc ? ' = ' + f((F - f2) / (M + m)) + ' m/s²' : ''}。<br><span class="note">临界：木板的最大加速度 (μ₁mg − f₂)/M 对应 F = f₂ + (μ₁mg − f₂)(M+m)/M。</span>`) +
-        li(F > Fc, `F > ${f(Fc)} N：相对滑动，a_m = (F − μ₁mg)/m${F > Fc ? ' = ' + f((F - f1) / m) : ''} m/s²，a_M = (μ₁mg − f₂)/M = ${f((f1 - f2) / M)} m/s²。`) + '</ul>';
-    }
-  } else {
-    const r0 = forces(initState());
-    if (P.v0 === 0) h += '<p>初速度为 0 且没有外力：什么都不会发生。</p>';
-    else {
-      h += `<p>初速度给了${P.target === 'M' ? '木板' : '滑块'}，所以刚开始 m 相对 M 向${r0.slipSign > 0 ? '右' : '左'}滑动，两者靠滑动摩擦力 f₁ = μ₁mg 趋于共速：<br>
-        初始阶段 a_m = <b>${f(r0.am)} m/s²</b>，a_M = <b>${f(r0.aM)} m/s²</b>。</p>`;
-      if (P.mu2 === 0) {
-        const vm0 = P.target === 'm' ? P.dir * P.v0 : 0, vM0 = P.target === 'M' ? P.dir * P.v0 : 0;
-        h += `<p>地面光滑，水平方向动量守恒：m·v_m0 + M·v_M0 = (M+m)v共，v共 = <b>${f((m * vm0 + M * vM0) / (M + m))} m/s</b>（木板够长时）。</p>`;
-      } else {
-        h += `<p>地面粗糙，系统动量不守恒，要分别对 m、M 用牛顿第二定律。${P.mu1 >= P.mu2 ? `共速后 μ₁ ≥ μ₂，m、M 一起以 a = μ₂g = ${f(P.mu2 * G)} m/s² 减速到停。` : `共速后 μ₁ &lt; μ₂，m 的摩擦力撑不住一起减速，二者还会再次相对滑动。`}
-          <br><span class="note">若 f₁max ≤ f₂max，木板在 m 滑上来时不会动（仅靠 m 给它的摩擦力 ≤ 地面最大静摩擦）。</span></p>`;
-      }
-    }
-  }
-  $('#ana').innerHTML = h;
-}
-function prediction() {
-  const { S: E, evs } = simulate();
-  let h = '<ol class="log">' + evs.map((e) => `<li><span class="tt">t = ${f(e.t)} s</span>${e.text}</li>`).join('') + '</ol>';
-  h += `<p class="note">结束时：木板位移 ${f(E.xM)} m，滑块位移 ${f(E.xm - E.rc0)} m，木板速度 ${f(E.vM)} m/s，滑块速度 ${f(E.vm)} m/s。</p>`;
-  $('#pred').innerHTML = h;
-}
-
-function refreshStatic() { analysis(); prediction(); renderLog.key = ''; }
-
 /* ================= 主循环与交互 ================= */
 function frame(ts) {
   const dtr = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0; lastTs = ts;
   if (playing && live && !S.fin) {
     acc += dtr * parseFloat($('#speed').value);
     let steps = Math.floor(acc / DT); acc -= steps * DT;
-    for (let i = 0; i < steps && !S.fin; i++) { advance(S, evPush); if (S.n % SAMPLE === 0) hist.push(snap(S)); }
+    for (let i = 0; i < steps && !S.fin; i++) { advance(S, null); if (S.n % SAMPLE === 0) hist.push(snap(S)); }
     if (S.fin) { hist.push(snap(S)); playing = false; }
     shown = hist.length - 1;
   }
   const v = live ? S : hist[shown];
-  drawStage(v); drawPlot(v.t); readouts(v);
-  $('#narr').textContent = narrative(v);
+  drawStage(v); drawPlot(v.t);
   $('#tlabel').textContent = `t = ${f(v.t)} s`;
   const sc = $('#scrub'); sc.max = hist.length - 1; sc.value = live ? hist.length - 1 : shown;
   $('#play').textContent = playing ? '⏸ 暂停' : (S.fin && live ? '↻ 再来一次' : '▶ ' + (hist.length > 1 ? '继续' : '开始'));
-  renderLog(v.t);
   requestAnimationFrame(frame);
 }
 
 $('#play').addEventListener('click', () => setPlaying(!playing));
 $('#reset').addEventListener('click', () => reset(false));
+$('#frame').addEventListener('change', (e) => {                 // 切换参考系：沿整段历史重算镜头
+  P.frame = e.target.value; let cam = initCam();
+  for (const h of hist) { cam = stepCam(cam, h); h.cam = cam; }
+  S.cam = stepCam(cam, S);
+});
 $('#scrub').addEventListener('input', (e) => {
   playing = false; shown = +e.target.value; live = shown === hist.length - 1 && !(shown < hist.length - 1);
   if (shown === hist.length - 1) live = true; else live = false;
