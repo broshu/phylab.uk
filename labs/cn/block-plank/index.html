@@ -155,7 +155,7 @@ function initCam() {
 }
 function stepCam(cam, s) {
   if (P.frame === 'plank') return s.xM + P.L / 2 - view() / 2;
-  const right = s.xM + P.L, hi = cam + view() * 0.94, lo = cam + view() * 0.04;
+  const right = s.xM + P.L, hi = cam + view() * 0.985, lo = cam + view() * 0.015;
   if (right > hi) return cam + (right - hi);
   if (s.xM < lo) return cam - (lo - s.xM);
   return cam;
@@ -223,6 +223,9 @@ function advance(S, ev) {
     return;
   }
   if (S.t >= TMAX - 1e-9) { S.fin = true; S.r = r; ev && ev(S.t, `已演示 ${TMAX} s，停止。`); return; }
+  if (S.off && S.t >= S.offT + 0.35) {              // 滑块已落地：后面的运动不再演示
+    S.fin = true; S.r = r; ev && ev(S.t, 'm 已滑落，演示结束。'); return;
+  }
   if (r.mode !== S.mode && r.mode !== 'off') onMode(S, r, ev);
   S.mode = r.mode; S.stuck = r.stuck; S.slipSign = r.slipSign; S.r = r;
 
@@ -338,18 +341,21 @@ const stage = { cv: $('#stage'), w: 0, h: 0 }, plot = { cv: $('#plot'), w: 0, h:
 let plotKey = 'v';
 
 function fit(o, hFn) {
-  const w = Math.max(260, Math.floor(o.cv.clientWidth)), h = Math.round(hFn(w));
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(260, Math.floor(o.cw || o.cv.clientWidth)), h = Math.round(hFn(w));
+  const dpr = Math.min(o.dprCap || 2, window.devicePixelRatio || 1);
   if (o.w === w && o.h === h && o.dpr === dpr) return;
   o.w = w; o.h = h; o.dpr = dpr;
   o.cv.style.height = h + 'px'; o.cv.width = Math.round(w * dpr); o.cv.height = Math.round(h * dpr);
   o.c = o.cv.getContext('2d'); o.c.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function colors() {
+let COL = null;
+function colors() { return COL || (COL = readColors()); }
+function readColors() {
   const cs = getComputedStyle(document.documentElement), g = (n) => cs.getPropertyValue(n).trim();
   return { bg: g('--stage'), surface: g('--surface'), ink: g('--ink'), muted: g('--muted'), line: g('--line'), accent: g('--accent'),
     f: g('--c-f'), fr: g('--c-fr'), box: g('--c-box'), v: g('--c-v'), n: g('--c-n'), plank: g('--plank'), pe: g('--plank-edge'), ground: g('--ground') };
 }
+const FONT_NUM = getComputedStyle(document.body).getPropertyValue('--font-num');
 const FONT = "13px 'PingFang SC','Microsoft YaHei',system-ui,sans-serif";
 
 function arrow(c, C, x, y, len, color, label, dy) {
@@ -386,7 +392,7 @@ function drawStage(v) {
   for (let w = Math.floor(v.cam / 0.25) * 0.25; w < v.cam + view() + 0.5; w += 0.25) {
     const x = X(w); c.beginPath(); c.moveTo(x, gy + 1); c.lineTo(x - 7, gy + 8); c.stroke();
   }
-  c.globalAlpha = 1; c.font = '12px ' + getComputedStyle(document.body).getPropertyValue('--font-num'); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.globalAlpha = 1; c.font = '12px ' + FONT_NUM; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const labelEvery = s < 34 ? 2 : 1;
   for (let k = Math.ceil(v.cam); k <= v.cam + view(); k++) {
     const x = X(k);
@@ -467,7 +473,7 @@ function drawPlot(shownT) {
   const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
   const tEnd = Math.max(3, Math.ceil(hist[hist.length - 1].t));
   const TX = (t) => ml + t / tEnd * (W - ml - mr), TY = (y) => mt + (hi - y) / (hi - lo) * (H - mt - mb);
-  c.font = '12px ' + getComputedStyle(document.body).getPropertyValue('--font-num'); c.lineWidth = 1;
+  c.font = '12px ' + FONT_NUM; c.lineWidth = 1;
   const yt = niceTicks(lo, hi, 5), dec = Math.max(0, -Math.floor(Math.log10(yt.step) + 1e-9));
   c.textAlign = 'right'; c.textBaseline = 'middle';
   for (const t of yt.ticks) {
@@ -499,20 +505,37 @@ function drawPlot(shownT) {
 }
 
 /* ================= 主循环与交互 ================= */
+let dirty = true, pt = 0, costEma = 0;
+for (const ev of ['input', 'change', 'click']) document.addEventListener(ev, () => { dirty = true; }, true);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { COL = null; dirty = true; });
+for (const o of [stage, plot]) new ResizeObserver((es) => {       // 画布宽度只在这里读；忽略滚动条出现/消失造成的小变化
+  const w = Math.floor(es[0].contentRect.width);
+  if (!o.cw || Math.abs(w - o.cw) >= 24) { o.cw = w; dirty = true; }
+}).observe(o.cv);
+
 function frame(ts) {
-  const dtr = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0; lastTs = ts;
+  const dtr = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0; lastTs = ts;
   if (playing && live && !S.fin) {
     acc += dtr * parseFloat($('#speed').value);
     let steps = Math.floor(acc / DT); acc -= steps * DT;
     for (let i = 0; i < steps && !S.fin; i++) { advance(S, null); if (S.n % SAMPLE === 0) hist.push(snap(S)); }
-    if (S.fin) { hist.push(snap(S)); playing = false; }
+    if (S.fin) { hist.push(snap(S)); playing = false; dirty = true; }
     shown = hist.length - 1;
   }
-  const v = live ? S : hist[shown];
-  drawStage(v); drawPlot(v.t);
-  $('#tlabel').textContent = `t = ${f(v.t)} s`;
-  const sc = $('#scrub'); sc.max = hist.length - 1; sc.value = live ? hist.length - 1 : shown;
-  $('#play').textContent = playing ? '⏸ 暂停' : (S.fin && live ? '↻ 再来一次' : '▶ ' + (hist.length > 1 ? '继续' : '开始'));
+  if (playing || dirty) {
+    const t0 = performance.now(), v = live ? S : hist[shown];
+    drawStage(v);
+    if (!playing || ++pt % 3 === 0 || dirty) drawPlot(v.t);       // 图像播放时降频重绘
+    dirty = false;
+    $('#tlabel').textContent = `t = ${f(v.t)} s`;
+    const sc = $('#scrub'), mx = hist.length - 1, val = live ? mx : shown;
+    if (+sc.max !== mx) sc.max = mx;
+    if (+sc.value !== val) sc.value = val;
+    const label = playing ? '⏸ 暂停' : (S.fin && live ? '↻ 再来一次' : '▶ ' + (hist.length > 1 ? '继续' : '开始'));
+    if ($('#play').textContent !== label) $('#play').textContent = label;
+    costEma = costEma * 0.9 + (performance.now() - t0) * 0.1;
+    if (costEma > 22 && (stage.dprCap || 2) > 1) { stage.dprCap = plot.dprCap = 1; dirty = true; }   // 机器太慢：降低画布分辨率
+  }
   requestAnimationFrame(frame);
 }
 
