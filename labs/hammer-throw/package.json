@@ -1,0 +1,8 @@
+{
+  "name": "phylab-hammer-throw",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/control.test.mjs"
+  }
+}

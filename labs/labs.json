@@ -4,6 +4,7 @@
   "labs": [
     { "slug": "jet-roadster", "title": "Jet Roadster" },
     { "slug": "volleyball-serve", "title": "Volleyball Serve" },
+    { "slug": "hammer-throw", "title": "Hammer Throw" },
     { "slug": "frame-sequencer", "title": "Frame Sequencer" },
     { "slug": "aristotle", "title": "Debate Aristotle" },
     { "slug": "electric-potential-3d", "title": "Electric Potential 3D" },

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>if(location.protocol==='http:'&&/(^|\.)phylab\.uk$/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>Hammer Throw</title>
+  <meta name="description" content="Swing a hammer round with an Xbox controller or a touchscreen and let go: where does it fly? A 3D hammer throw in a real-size stadium, for the direction of motion on a curve.">
+  <meta name="theme-color" content="#14181b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2712%27 fill=%27%232f5d4f%27/%3E%3C/svg%3E">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #14181b; color: #f2f5f3; font-family: Arial, Helvetica, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+    .stage { position: fixed; inset: 0; touch-action: none; }
+    .stage canvas { display: block; width: 100%; height: 100%; }
+    .top { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+      padding-top: max(10px, env(safe-area-inset-top)); pointer-events: none; }
+    .top h1 { margin: 0; font-size: 20px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+    .top .sp { flex: 1; }
+    .top a { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px;
+      background: rgba(20,24,27,.72); color: #f2f5f3; text-decoration: none; font-size: 15px; font-weight: 600; }
+    .top a:hover { background: rgba(47,93,79,.9); }
+    .hud { position: fixed; top: 58px; left: 14px; padding: 10px 14px; border-radius: 10px; background: rgba(20,24,27,.72);
+      font-size: 17px; line-height: 1.55; min-width: 190px; pointer-events: none; }
+    .hud b { font-variant-numeric: tabular-nums; }
+    .hud .result { font-size: 26px; font-weight: 700; color: #ffd24a; }
+    .hud .result:empty { display: none; }
+    .tilt-row { display: flex; align-items: center; gap: 8px; }
+    .tilt-row button { pointer-events: auto; display: none; }
+    .msg { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 40px); padding: 9px 16px; border-radius: 9px;
+      background: rgba(20,24,27,.78); font-size: 16px; text-align: center; pointer-events: none; }
+    .msg:empty { display: none; }
+    .help { position: fixed; right: 14px; top: 58px; max-width: 330px; padding: 10px 14px; border-radius: 10px; background: rgba(20,24,27,.72);
+      font-size: 14px; line-height: 1.6; color: #d7ddd9; pointer-events: none; }
+    .help b { color: #fff; }
+    /* on-screen controls (touchscreens) */
+    .touch { display: none; }
+    body.touch-on .touch { display: block; }
+    body.touch-on .tilt-row button { display: inline-block; }
+    body.touch-on .help { display: none; }
+    body.touch-on .msg { bottom: auto; top: 64px; }
+    .pad { position: fixed; width: 170px; height: 170px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35);
+      touch-action: none; }
+    .pad .knob { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%;
+      background: rgba(255,255,255,.55); pointer-events: none; }
+    .pad span { position: absolute; left: 0; right: 0; top: -24px; text-align: center; font-size: 14px; color: #e8ecea; text-shadow: 0 1px 3px #000; }
+    .pad-swing { left: max(24px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); }
+    .pad-view { right: 190px; bottom: max(24px, env(safe-area-inset-bottom)); width: 130px; height: 130px; }
+    .pad-view .knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
+    .btn-hold { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); width: 150px; height: 150px;
+      border-radius: 50%; border: 3px solid rgba(255,255,255,.6); background: rgba(47,93,79,.75); color: #fff; font: 700 24px Arial, Helvetica, sans-serif;
+      touch-action: none; }
+    .btn-hold.on { background: #ffd24a; color: #1a2030; }
+    .side-btns { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: 200px; display: flex; flex-direction: column; gap: 10px; }
+    .hud button, .side-btns button { font: 600 16px Arial, Helvetica, sans-serif; min-width: 44px; height: 40px; padding: 0 12px; border: 0; border-radius: 8px;
+      background: rgba(242,245,243,.9); color: #1a2030; touch-action: manipulation; }
+  </style>
+</head>
+<body>
+  <div class="stage"><canvas></canvas></div>
+
+  <header class="top">
+    <h1>Hammer Throw</h1>
+    <span class="sp"></span>
+    <a href="https://vr.phylab.uk/hammer/">VR version</a>
+    <a href="/labs/" aria-label="Return to Labs" title="Labs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></a>
+  </header>
+
+  <div class="hud">
+    <div class="result"></div>
+    <div>Ball speed <b class="speed">0.0</b> m/s</div>
+    <div class="tilt-row">Swing tilt <b class="tilt">40</b>°
+      <button type="button" class="btn-tilt-down" aria-label="Less tilt">−</button>
+      <button type="button" class="btn-tilt-up" aria-label="More tilt">+</button></div>
+  </div>
+
+  <div class="help">
+    <b>Hold the right trigger</b> to pick up the hammer<br>
+    <b>Circle the left stick</b> to swing it round (faster circles, faster ball)<br>
+    <b>Let go of the trigger</b> to throw<br>
+    <b>Right stick</b>: turn the view · <b>LB / RB</b>: zoom<br>
+    <b>D-pad up / down</b>: swing tilt<br>
+    <b>A</b>: new hammer · <b>Y</b>: clear the lines
+  </div>
+  <div class="msg"></div>
+
+  <div class="touch">
+    <div class="pad pad-swing"><span>Swing</span><div class="knob"></div></div>
+    <div class="pad pad-view"><span>View</span><div class="knob"></div></div>
+    <button type="button" class="btn-hold">Hold</button>
+    <div class="side-btns">
+      <button type="button" class="btn-new">New</button>
+      <button type="button" class="btn-clear">Clear</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { start } from "./app.js?v=20261214-1";
+    try { start(document.body); }
+    catch (err) { document.querySelector(".msg").textContent = `The lab could not start (${err.message}). Reload the page to try again.`; }
+  </script>
+</body>
+</html>
