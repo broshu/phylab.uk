@@ -96,22 +96,15 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
       <div class="t">点一下画面</div>
       <div class="seg" id="modes">
         <button data-m="look" aria-pressed="true">看等厚线</button>
-        <button data-m="dip">放凹坑</button>
-        <button data-m="bump">放凸起</button>
+        <button data-m="hammer">锤子敲一下</button>
+        <button data-m="crumb">粘一粒碎屑</button>
       </div>
     </div>
 
     <div class="sec">
       <div class="t">待测平面（工件上表面）</div>
-      <div class="btns" id="presets">
-        <button class="btn" data-p="flat">平整</button>
-        <button class="btn" data-p="dip">凹坑</button>
-        <button class="btn" data-p="bump">凸起</button>
-        <button class="btn" data-p="scratch">划痕</button>
-        <button class="btn" data-p="both">一凹一凸</button>
-      </div>
       <div class="btns">
-        <button class="btn" id="undo">撤销一个</button>
+        <button class="btn" id="undo">撤销一下</button>
         <button class="btn" id="clear">全部抹平</button>
       </div>
     </div>
@@ -125,7 +118,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
       <input type="range" id="hh" min="1.5" max="8" step="0.1" value="3">
     </div>
     <div class="sl">
-      <label for="dep">凹凸的深度</label><span class="val" id="depV"></span>
+      <label for="dep">每次敲出、粘上的深浅</label><span class="val" id="depV"></span>
       <input type="range" id="dep" min="0.05" max="0.6" step="0.01" value="0.2">
     </div>
     <div class="sl">
@@ -169,7 +162,7 @@ const LF = 41;        // 条纹区域到此为止（再往右是薄片）
 const LW = 42;        // 接触边到薄片中心的距离，空气层厚度 h·x/LW
 const TT = 2.4;       // 样板画出来的厚度（示意）
 const WD = 6;         // 工件画出来的厚度（示意）
-const SIG = 3.2;      // 凹坑/凸起的半径尺度 mm
+const SIG_DENT = 2.6, SIG_CRUMB = 1.7;   // 敲出的凹坑、碎屑造成的凸起的半径尺度 mm
 const TW = 860, TH = 600;   // 纹理分辨率（覆盖 x∈[0,PL], z∈[-PW/2,PW/2]）
 
 const st = {
@@ -182,16 +175,10 @@ const st = {
 function surf(x, z){            // 工件上表面高度 s，μm（向上为正）
   let s = 0;
   for (const d of st.defects){
-    if (d.type === 'scratch'){
-      const u = Math.abs(x - d.x) / 13;
-      if (u < 1){
-        const win = u < 0.7 ? 1 : 0.5 + 0.5*Math.cos(Math.PI*(u-0.7)/0.3);
-        s -= st.A * win * Math.exp(-((z-d.z)*(z-d.z))/(2*0.45*0.45));
-      }
-    } else {
-      const r2 = (x-d.x)*(x-d.x) + (z-d.z)*(z-d.z);
-      s += (d.type === 'bump' ? 1 : -1) * st.A * Math.exp(-r2/(2*SIG*SIG));
-    }
+    if (!d.g) continue;
+    const r2 = (x-d.x)*(x-d.x) + (z-d.z)*(z-d.z);
+    if (r2 > 25*d.sig*d.sig) continue;
+    s += (d.type === 'crumb' ? 1 : -1) * d.a * d.g * Math.exp(-r2/(2*d.sig*d.sig));
   }
   return s;
 }
@@ -538,6 +525,66 @@ function pan(dx, dy){
   cam.tx += (-dx*right.x + dy*up.x)*s; cam.ty += (-dx*right.y + dy*up.y)*s; cam.tz += (-dx*right.z + dy*up.z)*s;
 }
 
+// ---------- 锤子、碎屑的动画 ----------
+const LIFT = 13;
+let lift = 0, act = null;
+const hammer = (function(){
+  const g = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.4, 1.8), new THREE.MeshPhongMaterial({color:0x8E9AA3, shininess:80}));
+  head.position.set(0, 1.7, 0);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.45, 13, 12), new THREE.MeshLambertMaterial({color:0xB07A45}));
+  handle.rotation.x = Math.PI/2; handle.position.set(0, 2.3, 7.4);
+  g.add(head); g.add(handle);
+  g.visible = false; scene.add(g);
+  return g;
+})();
+const crumbMat = new THREE.MeshPhongMaterial({color:0x9A6A3A, flatShading:true, shininess:5});
+function makeCrumb(){
+  const geo = new THREE.IcosahedronGeometry(1, 0);
+  const a = geo.attributes.position.array;
+  for (let n=0;n<a.length;n+=3){ const f = 0.75 + 0.5*Math.random(); a[n]*=f; a[n+1]*=f*0.8; a[n+2]*=f; }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, crumbMat);
+  m.scale.set(0.7, 0.45, 0.7);
+  return m;
+}
+const ease = t => t<0 ? 0 : t>1 ? 1 : t*t*(3-2*t);
+function startAction(kind, x, z){
+  if (act) return;
+  const d = {x, z, type: kind === 'hammer' ? 'dent' : 'crumb', a: st.A, g: 0,
+             sig: kind === 'hammer' ? SIG_DENT : SIG_CRUMB};
+  st.defects.push(d);
+  if (kind === 'crumb'){ d.mesh = makeCrumb(); d.mesh.rotation.y = Math.random()*6; scene.add(d.mesh); }
+  act = {kind, d, t0: performance.now()};
+}
+// 时间线（秒）：0–0.35 抬样板；0.35–0.75 锤子落下/碎屑落下；凹坑或凸起长出来；1.05–1.45 放回样板
+function stepAction(now){
+  if (!act) return;
+  const t = (now - act.t0)/1000, d = act.d;
+  lift = LIFT * (t < 1.05 ? ease(t/0.35) : 1 - ease((t-1.05)/0.4));
+  const surfY = () => surf(d.x, d.z)*st.k;
+  if (act.kind === 'hammer'){
+    hammer.visible = t > 0.25 && t < 1.15;
+    const down = t < 0.62 ? ease((t-0.3)/0.32) : 1 - ease((t-0.7)/0.35);
+    hammer.position.set(d.x, surfY() + 12*(1-down), d.z);
+    hammer.rotation.x = -0.6*(1-down);
+    const g = ease((t-0.6)/0.12);
+    if (g !== d.g){ d.g = g; mark({s:true, geo:true}); }
+  } else {
+    const fall = ease((t-0.35)/0.35);
+    const g = ease((t-0.62)/0.12);
+    if (g !== d.g){ d.g = g; mark({s:true, geo:true}); }
+    d.mesh.position.set(d.x, surfY() + 0.25 + 12*(1-fall), d.z);
+  }
+  if (t >= 1.45){ lift = 0; hammer.visible = false; d.g = 1; act = null; mark({s:true, geo:true, rods:true}); }
+  tplGroup.position.y = lift; frMesh.position.y = lift; rayGroup.position.y = lift;
+  frMat.opacity = 0.93*(1 - Math.min(1, lift/4));
+  frMesh.visible = st.fr && frMat.opacity > 0.01;
+}
+function placeCrumbs(){
+  for (const d of st.defects) if (d.mesh && (!act || act.d !== d)) d.mesh.position.set(d.x, surf(d.x,d.z)*st.k + 0.25, d.z);
+}
+
 // ---------- 点击 ----------
 const ray = new THREE.Raycaster();
 function onTap(cx, cy){
@@ -555,8 +602,7 @@ function onTap(cx, cy){
     st.sel = Math.round(gap(x,z) / (st.lam/2000));
     mark({paint:true, rods:true});
   } else {
-    st.defects.push({x, z, type: st.mode});
-    mark({s:true, geo:true, rods:true});
+    startAction(st.mode, x, z);
   }
 }
 
@@ -566,7 +612,9 @@ const F2 = (a,b) => '<span class="frac"><span>'+a+'</span><span>'+b+'</span></sp
 function updateOverlay(){
   const half = st.lam/2000;
   if (st.mode !== 'look'){
-    overlay.innerHTML = '点工件表面上的一处，放一个' + (st.mode === 'dip' ? '凹坑' : '凸起') + '。';
+    overlay.innerHTML = st.mode === 'hammer'
+      ? '点工件上的一处：抬起样板，用锤子敲一下，再放回样板。'
+      : '点工件上的一处：抬起样板，粘一粒碎屑，再放回样板。';
   } else if (st.sel === null){
     overlay.innerHTML = '';
   } else if (st.sel === 0){
@@ -583,12 +631,12 @@ function updateOverlay(){
 
 // 名称标签
 const LBLS = [
-  {t:'样板', p:() => [PL*0.32, st.h*st.k*PL*0.32/LW + TT + 0.2, -PW/2]},
+  {t:'样板', p:() => [PL*0.32, st.h*st.k*PL*0.32/LW + TT + 0.2 + lift, -PW/2]},
   {t:'工件（待测平面）', p:() => [PL*0.5, -WD*0.55, PW/2]},
   {t:'薄片', p:() => [LW, st.h*st.k + 1.6, PW/2 + 1.5]},
   {t:'空气薄膜', p:() => [PL*0.72, st.h*st.k*PL*0.72/LW/2, PW/2 + 0.2]},
   {t:'接触边', p:() => [-1.5, 0.4, PW/2 + 1]},
-  {t:'单色光', p:() => [15, st.h*st.k*15/LW + TT + 15.5, 8], ray:true}
+  {t:'单色光', p:() => [15, st.h*st.k*15/LW + TT + 15.5 + lift, 8], ray:true}
 ];
 const lblBox = document.getElementById('labels');
 LBLS.forEach(L => { L.el = document.createElement('div'); L.el.className = 'lbl'; L.el.textContent = L.t; lblBox.appendChild(L.el); });
@@ -626,20 +674,22 @@ document.querySelectorAll('#modes button').forEach(b => b.addEventListener('clic
   document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
   updateOverlay();
 }));
-const PRESETS = {
-  flat: [], dip: [{x:22, z:0, type:'dip'}], bump: [{x:22, z:0, type:'bump'}],
-  scratch: [{x:22, z:3, type:'scratch'}],
-  both: [{x:15, z:-6.5, type:'dip'}, {x:28, z:6.5, type:'bump'}]
-};
-document.querySelectorAll('#presets button').forEach(b => b.addEventListener('click', () => {
-  st.defects = PRESETS[b.dataset.p].map(d => ({...d})); st.sel = null;
-  mark({s:true, geo:true, rods:true, paint:true});
-}));
-$('undo').addEventListener('click', () => { st.defects.pop(); mark({s:true, geo:true, rods:true}); });
-$('clear').addEventListener('click', () => { st.defects = []; mark({s:true, geo:true, rods:true}); });
+function removeDefect(d){
+  if (d.mesh) scene.remove(d.mesh);
+}
+$('undo').addEventListener('click', () => {
+  if (act) return;
+  const d = st.defects.pop(); if (d) removeDefect(d);
+  mark({s:true, geo:true, rods:true});
+});
+$('clear').addEventListener('click', () => {
+  if (act) return;
+  st.defects.forEach(removeDefect); st.defects = [];
+  mark({s:true, geo:true, rods:true});
+});
 function chk(id, key, fn){ $(id).addEventListener('change', e => { st[key] = e.target.checked; fn(); }); }
 chk('cTpl', 'tpl', () => { tplGroup.visible = st.tpl; });
-chk('cFr', 'fr', () => { frMesh.visible = st.fr; });
+chk('cFr', 'fr', () => { frMesh.visible = st.fr && lift === 0; });
 chk('cCt', 'ct', () => mark({paint:true}));
 chk('cRay', 'ray', () => { rayGroup.visible = st.ray; });
 chk('cLbl', 'lbl', () => {});
@@ -664,13 +714,15 @@ function loop(){
     }
     if (done){ Object.assign(cam, camGoal); camGoal = null; }
   }
+  stepAction(performance.now());
+  const geoChanged = need.geo;
   if (Object.keys(need).length) flush();
+  if (geoChanged) placeCrumbs();
   applyCam();
   renderer.render(scene, camera);
   placeLabels();
   requestAnimationFrame(loop);
 }
-st.defects = PRESETS.dip.map(d => ({...d}));
 syncVals(); resize();
 Object.assign(cam, VIEWS.iso());
 updateOverlay();
