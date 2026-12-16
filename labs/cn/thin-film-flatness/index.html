@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script>if(location.protocol==='http:'&&/(^|\.)phylab\.uk$/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>用薄膜干涉检查平面是否平整</title>
+<style>
+/* 空气劈尖（等厚干涉）检查平面平整度：三维场景。
+   样板下表面是平面，从接触边（x = 0）到薄片处空气层厚度均匀增大；工件上表面 s(x,z) 可以有凹坑、凸起、划痕。
+   空气层厚度 d = h·x/L − s(x,z)。两束反射光的路程差 2d，再加工件上表面反射的半波损失，
+   所以 2d = kλ 处是暗纹（接触边 d = 0 是暗纹）。条纹图样就是 d 的等值线。 */
+:root{
+  --bg:#EDF1F0; --surface:#FFFFFF; --stage:#16252B; --ink:#10252C; --muted:#546A72; --line:#CFDAD8;
+  --accent:#0E7C86; --accent-ink:#FFFFFF; --soft:#DCEEEF; --hl:#FFB020;
+  --font-body:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;
+  --font-num:ui-monospace,'SF Mono',Consolas,'Courier New',monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0D1B20; --surface:#14262D; --ink:#E6EFEE; --muted:#93A9AF; --line:#284048;
+  --accent:#4FC3CC; --accent-ink:#082A2E; --soft:#1B3A41; color-scheme:dark;}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;
+  -webkit-user-select:none;user-select:none}
+i,.v{font-family:'Times New Roman','Songti SC',serif;font-style:italic}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:10px;height:100vh;padding:10px}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:var(--stage);min-height:0}
+#c3{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#c3:active{cursor:grabbing}
+.lbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;
+  font-size:17px;color:#EAF4F5;background:rgba(10,24,29,.62);border:1px solid rgba(255,255,255,.18);
+  padding:2px 9px;border-radius:8px}
+.lbl.hide{display:none}
+.overlay{position:absolute;left:14px;bottom:14px;max-width:min(620px,calc(100% - 28px));
+  background:rgba(10,24,29,.78);color:#EAF4F5;border:1px solid rgba(255,255,255,.16);border-radius:12px;
+  padding:10px 14px;font-size:18px;line-height:1.5;pointer-events:none}
+.overlay:empty{display:none}
+.overlay b{color:var(--hl)}
+.tophint{position:absolute;left:14px;top:12px;color:#BFD3D6;font-size:15px;pointer-events:none}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+  overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:9px}
+h1{font-size:19px;line-height:1.25;margin:0}
+.sec{display:flex;flex-direction:column;gap:6px}
+.sec>.t{font-size:13.5px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1 1 0;appearance:none;border:0;border-right:1px solid var(--line);background:var(--surface);color:var(--ink);
+  font:inherit;font-size:15px;padding:0 6px;min-height:44px;cursor:pointer;line-height:1.15}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;
+  padding:0 11px;border-radius:9px;cursor:pointer;min-height:42px}
+.btn[aria-pressed="true"]{background:var(--soft);border-color:var(--accent)}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px}
+.sl label{font-size:15px}
+.sl .val{font-family:var(--font-num);font-size:14.5px;color:var(--ink);text-align:right}
+.sl input{grid-column:1 / -1;width:100%;accent-color:var(--accent);height:34px;margin:0}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px;border:1px solid rgba(0,0,0,.2)}
+.chks{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+label.chk{display:flex;gap:6px;align-items:center;min-height:38px;font-size:15px;cursor:pointer}
+label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.read{font-size:15px;background:var(--soft);border-radius:10px;padding:7px 10px}
+.read .num{font-family:var(--font-num)}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1;margin:0 2px;font-size:.92em}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 2px 1px}
+.frac>span:last-child{padding-top:1px}
+.rule{display:none;font-size:15px;border-left:3px solid var(--accent);padding:4px 0 4px 10px}
+.rule.show{display:block}
+@media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:58vh auto}html,body{overflow:auto}.app{height:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="c3"></canvas>
+    <div class="tophint" id="tophint">单指拖动：旋转　双指：缩放、平移</div>
+    <div id="labels"></div>
+    <div class="overlay" id="overlay"></div>
+  </div>
+
+  <div class="panel">
+    <h1>用薄膜干涉检查平面是否平整</h1>
+
+    <div class="sec">
+      <div class="t">视角</div>
+      <div class="seg" id="views">
+        <button data-v="top">从上往下看</button>
+        <button data-v="side">侧面看</button>
+        <button data-v="iso" aria-pressed="true">斜着看</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="t">点一下画面</div>
+      <div class="seg" id="modes">
+        <button data-m="look" aria-pressed="true">看等厚线</button>
+        <button data-m="dip">放凹坑</button>
+        <button data-m="bump">放凸起</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="t">待测平面（工件上表面）</div>
+      <div class="btns" id="presets">
+        <button class="btn" data-p="flat">平整</button>
+        <button class="btn" data-p="dip">凹坑</button>
+        <button class="btn" data-p="bump">凸起</button>
+        <button class="btn" data-p="scratch">划痕</button>
+        <button class="btn" data-p="both">一凹一凸</button>
+      </div>
+      <div class="btns">
+        <button class="btn" id="undo">撤销一个</button>
+        <button class="btn" id="clear">全部抹平</button>
+      </div>
+    </div>
+
+    <div class="sl">
+      <label for="lam">光的波长 <i>λ</i></label><span class="val"><span class="sw" id="lamSw"></span><span id="lamV"></span></span>
+      <input type="range" id="lam" min="400" max="700" step="1" value="600">
+    </div>
+    <div class="sl">
+      <label for="hh">薄片厚度 <i>h</i></label><span class="val" id="hV"></span>
+      <input type="range" id="hh" min="1.5" max="8" step="0.1" value="3">
+    </div>
+    <div class="sl">
+      <label for="dep">凹凸的深度</label><span class="val" id="depV"></span>
+      <input type="range" id="dep" min="0.05" max="0.6" step="0.01" value="0.2">
+    </div>
+    <div class="sl">
+      <label for="ex">竖直方向放大</label><span class="val" id="exV"></span>
+      <input type="range" id="ex" min="0.5" max="6" step="0.1" value="2.5">
+    </div>
+
+    <div class="read" id="read"></div>
+
+    <div class="chks">
+      <label class="chk"><input type="checkbox" id="cTpl" checked>样板</label>
+      <label class="chk"><input type="checkbox" id="cFr" checked>干涉条纹</label>
+      <label class="chk"><input type="checkbox" id="cCt">工件上的等厚线</label>
+      <label class="chk"><input type="checkbox" id="cRay" checked>入射光</label>
+      <label class="chk"><input type="checkbox" id="cLbl" checked>名称</label>
+    </div>
+
+    <button class="btn" id="ruleBtn" aria-pressed="false">判断方法</button>
+    <div class="rule" id="rule">
+      同一条暗纹下面，空气层厚度处处相同（等厚干涉）。<br>
+      条纹弯向接触边（空气层薄的一侧）：条纹下方<b>凹</b>下；<br>
+      条纹弯向薄片（空气层厚的一侧）：条纹下方<b>凸</b>起。
+    </div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+// ---------- 几何（单位：水平 mm，竖直 μm × 放大系数） ----------
+const PL = 43;        // 样板、工件长度
+const PW = 30;        // 宽度
+const LF = 41;        // 条纹区域到此为止（再往右是薄片）
+const LW = 42;        // 接触边到薄片中心的距离，空气层厚度 h·x/LW
+const TT = 2.4;       // 样板画出来的厚度（示意）
+const WD = 6;         // 工件画出来的厚度（示意）
+const SIG = 3.2;      // 凹坑/凸起的半径尺度 mm
+const TW = 860, TH = 600;   // 纹理分辨率（覆盖 x∈[0,PL], z∈[-PW/2,PW/2]）
+
+const st = {
+  lam: 600, h: 3, A: 0.2, k: 2.5,
+  defects: [], mode: 'look', sel: null, selPt: null,
+  tpl: true, fr: true, ct: false, ray: true, lbl: true
+};
+
+// ---------- 物理 ----------
+function surf(x, z){            // 工件上表面高度 s，μm（向上为正）
+  let s = 0;
+  for (const d of st.defects){
+    if (d.type === 'scratch'){
+      const u = Math.abs(x - d.x) / 13;
+      if (u < 1){
+        const win = u < 0.7 ? 1 : 0.5 + 0.5*Math.cos(Math.PI*(u-0.7)/0.3);
+        s -= st.A * win * Math.exp(-((z-d.z)*(z-d.z))/(2*0.45*0.45));
+      }
+    } else {
+      const r2 = (x-d.x)*(x-d.x) + (z-d.z)*(z-d.z);
+      s += (d.type === 'bump' ? 1 : -1) * st.A * Math.exp(-r2/(2*SIG*SIG));
+    }
+  }
+  return s;
+}
+function gap(x, z){ return Math.max(0, st.h * x / LW - surf(x, z)); }   // 空气层厚度 d，μm
+
+function lamRGB(nm){
+  let r=0,g=0,b=0;
+  if (nm<440){ r=-(nm-440)/60; b=1; }
+  else if (nm<490){ g=(nm-440)/50; b=1; }
+  else if (nm<510){ g=1; b=-(nm-510)/20; }
+  else if (nm<580){ r=(nm-510)/70; g=1; }
+  else if (nm<645){ r=1; g=-(nm-645)/65; }
+  else { r=1; }
+  let f = 1;
+  if (nm<420) f = 0.3+0.7*(nm-380)/40; else if (nm>680) f = 0.3+0.7*(780-nm)/100;
+  const c = v => Math.round(255*Math.pow(Math.max(0,v*f),0.8));
+  return [c(r),c(g),c(b)];
+}
+
+// ---------- three.js 场景 ----------
+const canvas = document.getElementById('c3');
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x16252B);
+const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 2000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334044, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(-30, 80, 60); scene.add(sun);
+
+// 纹理画布
+function makeTex(){
+  const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return {cv, ctx: cv.getContext('2d'), tex, img: cv.getContext('2d').createImageData(TW, TH)};
+}
+const frTex = makeTex();   // 样板下表面上的干涉条纹
+const wkTex = makeTex();   // 工件上表面
+
+// 工件：上表面网格 + 四周侧面 + 底面
+const NX = 173, NZ = 121;
+const work = (function(){
+  const pos = [], uv = [], idx = [];
+  for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++){
+    const x = PL*i/(NX-1), z = -PW/2 + PW*j/(NZ-1);
+    pos.push(x, 0, z); uv.push(x/PL, 1 - j/(NZ-1));
+  }
+  for (let j=0;j<NZ-1;j++) for (let i=0;i<NX-1;i++){
+    const a=j*NX+i, b=a+1, c=a+NX, d=c+1;
+    idx.push(a,c,b, b,c,d);
+  }
+  const nTop = idx.length;
+  // 侧面：沿边界一圈，每个边界点一对（上、下）
+  const ring = [];
+  for (let i=0;i<NX;i++) ring.push(i);                       // z = -PW/2
+  for (let j=1;j<NZ;j++) ring.push(j*NX + NX-1);             // x = PL
+  for (let i=NX-2;i>=0;i--) ring.push((NZ-1)*NX + i);        // z = +PW/2
+  for (let j=NZ-2;j>=0;j--) ring.push(j*NX);                 // x = 0
+  const base = pos.length/3;
+  for (const r of ring){
+    pos.push(pos[3*r], 0, pos[3*r+2]); uv.push(0,0);
+    pos.push(pos[3*r], -WD, pos[3*r+2]); uv.push(0,0);
+  }
+  for (let n=0;n<ring.length-1;n++){
+    const a=base+2*n, b=a+1, c=a+2, d=a+3;
+    idx.push(a,b,c, c,b,d);
+  }
+  const bb = pos.length/3;
+  pos.push(0,-WD,-PW/2, PL,-WD,-PW/2, 0,-WD,PW/2, PL,-WD,PW/2); uv.push(0,0,0,0,0,0,0,0);
+  idx.push(bb,bb+1,bb+2, bb+1,bb+3,bb+2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.addGroup(0, nTop, 0); g.addGroup(nTop, idx.length-nTop, 1);
+  const mTop = new THREE.MeshLambertMaterial({map: wkTex.tex, side: THREE.DoubleSide});
+  const mSide = new THREE.MeshLambertMaterial({color: 0x7D8C93, side: THREE.DoubleSide});
+  const mesh = new THREE.Mesh(g, [mTop, mSide]);
+  scene.add(mesh);
+  return {mesh, g, ring, base};
+})();
+
+function updateWorkGeom(){
+  const p = work.g.attributes.position.array;
+  for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++){
+    const n = j*NX+i;
+    p[3*n+1] = surf(p[3*n], p[3*n+2]) * st.k;
+  }
+  work.ring.forEach((r,n) => { p[3*(work.base+2*n)+1] = p[3*r+1]; });
+  work.g.attributes.position.needsUpdate = true;
+  work.g.computeVertexNormals();
+  work.g.computeBoundingSphere();
+}
+
+// 样板：下表面是斜平面 y = h·k·x/LW
+const tplBase = new THREE.BoxGeometry(PL, TT, PW);
+tplBase.translate(PL/2, TT/2, 0);
+const tplGeo = tplBase.clone();
+const tplMat = new THREE.MeshPhongMaterial({color:0xBFEFF6, transparent:true, opacity:0.2, depthWrite:false,
+  side:THREE.DoubleSide, shininess:90, specular:0x99cccc});
+const tpl = new THREE.Mesh(tplGeo, tplMat);
+const tplEdgeMat = new THREE.LineBasicMaterial({color:0xA8E6EF, transparent:true, opacity:0.75});
+let tplEdges = new THREE.LineSegments(new THREE.EdgesGeometry(tplGeo), tplEdgeMat);
+const tplGroup = new THREE.Group(); tplGroup.add(tpl); tplGroup.add(tplEdges);
+scene.add(tplGroup);
+
+// 条纹面（贴在样板下表面）
+const frGeo = new THREE.BufferGeometry();
+frGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0),3));
+frGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0,1, 1,1, 0,0, 1,0],2));
+frGeo.setIndex([0,2,1, 1,2,3]);
+const frMat = new THREE.MeshBasicMaterial({map: frTex.tex, side: THREE.DoubleSide, transparent:true, opacity:0.93});
+const frMesh = new THREE.Mesh(frGeo, frMat);
+frMesh.renderOrder = 1; tpl.renderOrder = 2; tplEdges.renderOrder = 3;
+scene.add(frMesh);
+
+// 薄片
+const strip = new THREE.Mesh(new THREE.BoxGeometry(2, 1, PW*0.96),
+  new THREE.MeshLambertMaterial({color:0xE3A04F}));
+scene.add(strip);
+
+function updateTplGeom(){
+  const slope = st.h * st.k / LW;
+  const a = tplBase.attributes.position.array, b = tplGeo.attributes.position.array;
+  for (let n=0;n<a.length;n+=3){ b[n]=a[n]; b[n+1]=a[n+1] + slope*a[n]; b[n+2]=a[n+2]; }
+  tplGeo.attributes.position.needsUpdate = true;
+  tplGeo.computeVertexNormals(); tplGeo.computeBoundingSphere();
+  tplGroup.remove(tplEdges); tplEdges.geometry.dispose();
+  tplEdges = new THREE.LineSegments(new THREE.EdgesGeometry(tplGeo), tplEdgeMat); tplEdges.renderOrder = 3;
+  tplGroup.add(tplEdges);
+  const e = 0.02, f = frGeo.attributes.position.array;
+  f.set([0,e,-PW/2, PL,slope*PL+e,-PW/2, 0,e,PW/2, PL,slope*PL+e,PW/2]);
+  frGeo.attributes.position.needsUpdate = true; frGeo.computeBoundingSphere();
+  const hk = st.h*st.k;
+  strip.scale.y = Math.max(hk, 0.01);
+  strip.position.set(LW, hk/2, 0);
+}
+
+// 入射光
+const rayGroup = new THREE.Group(); scene.add(rayGroup);
+const rayMat = new THREE.MeshBasicMaterial({color:0xffffff});
+const RAYS = [];
+for (const x of [6, 15, 24, 33]) for (const z of [-8, 8]){
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,1,8), rayMat);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.5,1.4,12), rayMat);
+  head.rotation.x = Math.PI;
+  rayGroup.add(shaft); rayGroup.add(head);
+  RAYS.push({x, z, shaft, head});
+}
+function updateRays(){
+  const c = lamRGB(st.lam); rayMat.color.setRGB(c[0]/255, c[1]/255, c[2]/255);
+  for (const r of RAYS){
+    const y0 = st.h*st.k*r.x/LW + TT + 0.6, y1 = y0 + 13;
+    r.shaft.scale.y = y1 - y0 - 1.4; r.shaft.position.set(r.x, (y1 + y0 + 1.4)/2, r.z);
+    r.head.position.set(r.x, y0 + 0.7, r.z);
+  }
+}
+
+// 等厚线上的竖直“尺子”：样板下表面到工件表面的距离
+const rodGroup = new THREE.Group(); scene.add(rodGroup);
+const rodMat = new THREE.MeshBasicMaterial({color:0xFFB020});
+const rodGeo = new THREE.CylinderGeometry(0.16,0.16,1,10);
+const dotGeo = new THREE.SphereGeometry(0.32, 12, 8);
+function updateRods(){
+  while (rodGroup.children.length) rodGroup.remove(rodGroup.children[0]);
+  if (st.sel === null) return;
+  const d0 = st.sel * st.lam/2000;
+  for (let n=0;n<11;n++){
+    const z = -PW/2 + 1.6 + (PW-3.2)*n/10;
+    let prev = gap(0,z) - d0;
+    for (let x=0.04; x<=LF; x+=0.04){
+      const cur = gap(x,z) - d0;
+      if ((prev < 0 && cur >= 0) || (prev > 0 && cur <= 0) || (d0 === 0 && x < 0.05)){
+        const xx = d0 === 0 ? 0 : x - 0.04*cur/(cur-prev||1);
+        const yb = surf(xx,z)*st.k, yt = st.h*st.k*xx/LW;
+        if (yt - yb > 0.05){
+          const rod = new THREE.Mesh(rodGeo, rodMat);
+          rod.scale.y = yt - yb; rod.position.set(xx, (yt+yb)/2, z); rodGroup.add(rod);
+        }
+        const p1 = new THREE.Mesh(dotGeo, rodMat); p1.position.set(xx, yb, z); rodGroup.add(p1);
+        const p2 = new THREE.Mesh(dotGeo, rodMat); p2.position.set(xx, yt, z); rodGroup.add(p2);
+        if (d0 === 0) break;
+      }
+      prev = cur;
+    }
+  }
+}
+
+// ---------- 纹理计算 ----------
+const sGrid = new Float32Array(TW*TH), dGrid = new Float32Array(TW*TH), gGrid = new Float32Array(TW*TH);
+function px2x(i){ return PL*i/(TW-1); }
+function px2z(j){ return -PW/2 + PW*j/(TH-1); }
+function computeS(){
+  for (let j=0;j<TH;j++){ const z = px2z(j); for (let i=0;i<TW;i++) sGrid[j*TW+i] = surf(px2x(i), z); }
+}
+function computeD(){
+  for (let j=0;j<TH;j++) for (let i=0;i<TW;i++){
+    const n = j*TW+i; dGrid[n] = Math.max(0, st.h*px2x(i)/LW - sGrid[n]);
+  }
+  for (let j=0;j<TH;j++) for (let i=0;i<TW;i++){
+    const n = j*TW+i;
+    const gx = (dGrid[j*TW+Math.min(TW-1,i+1)] - dGrid[j*TW+Math.max(0,i-1)])/2;
+    const gz = (dGrid[Math.min(TH-1,j+1)*TW+i] - dGrid[Math.max(0,j-1)*TW+i])/2;
+    gGrid[n] = Math.sqrt(gx*gx+gz*gz) + 1e-9;
+  }
+}
+const iLF = Math.round(LF/PL*(TW-1));
+function paint(){
+  const lam = st.lam/1000, half = lam/2, c = lamRGB(st.lam);
+  const hasSel = st.sel !== null, d0 = hasSel ? st.sel*half : 0;
+  const F = frTex.img.data, W = wkTex.img.data;
+  for (let j=0;j<TH;j++) for (let i=0;i<TW;i++){
+    const n = j*TW+i, q = 4*n, d = dGrid[n], g = gGrid[n];
+    let r, gg, b;
+    if (i > iLF){ r = 90; gg = 100; b = 104; }
+    else {
+      const I = Math.pow(Math.sin(2*Math.PI*d/lam), 2);
+      r = c[0]*I; gg = c[1]*I; b = c[2]*I;
+    }
+    let hl = 0;
+    if (hasSel && i <= iLF){
+      const dist = Math.abs(d - d0)/g;
+      hl = dist < 2.6 ? 1 : dist < 4 ? (4-dist)/1.4 : 0;
+    }
+    F[q]   = r + (255-r)*hl;
+    F[q+1] = gg + (176-gg)*hl;
+    F[q+2] = b + (32-b)*hl;
+    F[q+3] = 255;
+    // 工件表面
+    let wr = 196, wg = 206, wb = 211;
+    if (st.ct && i <= iLF){
+      const m = Math.round(d/half), dist = Math.abs(d - m*half)/g;
+      const a = dist < 1.1 ? 0.75 : dist < 2 ? 0.75*(2-dist)/0.9 : 0;
+      wr += (60-wr)*a; wg += (72-wg)*a; wb += (80-wb)*a;
+    }
+    W[q]   = wr + (255-wr)*hl;
+    W[q+1] = wg + (176-wg)*hl;
+    W[q+2] = wb + (32-wb)*hl;
+    W[q+3] = 255;
+  }
+  frTex.ctx.putImageData(frTex.img, 0, 0); frTex.tex.needsUpdate = true;
+  wkTex.ctx.putImageData(wkTex.img, 0, 0); wkTex.tex.needsUpdate = true;
+}
+
+// 更新调度
+let need = {s:true, d:true, paint:true, geo:true, tpl:true, rods:true};
+function mark(o){ Object.assign(need, o); }
+function flush(){
+  if (need.s){ computeS(); need.d = true; need.paint = true; }
+  if (need.d){ computeD(); need.paint = true; }
+  if (need.paint) paint();
+  if (need.geo) updateWorkGeom();
+  if (need.tpl){ updateTplGeom(); updateRays(); }
+  if (need.rods) updateRods();
+  if (need.s || need.d || need.paint || need.rods) updateOverlay();
+  need = {};
+}
+
+// ---------- 相机（单指旋转、双指缩放平移） ----------
+const cam = {tx:PL/2, ty:0, tz:0, th:0.62, ph:1.0, r:100};
+let camGoal = null;
+const VIEWS = {
+  iso: () => ({tx:PL/2, ty:2, tz:0, th:0.62, ph:1.0, r:fitR()*1.25}),
+  top: () => ({tx:PL/2, ty:0, tz:0, th:0, ph:0.012, r:fitR()}),
+  side:() => ({tx:PL/2, ty:2, tz:0, th:0, ph:Math.PI/2 - 0.03, r:fitR()*0.95})
+};
+function fitR(){
+  const asp = canvas.clientWidth/Math.max(1,canvas.clientHeight);
+  const half = Math.tan(camera.fov*Math.PI/360);
+  return Math.max((PL+4)/asp, PW+4) / (2*half);
+}
+function applyCam(){
+  const sp = Math.sin(cam.ph);
+  camera.position.set(cam.tx + cam.r*sp*Math.sin(cam.th), cam.ty + cam.r*Math.cos(cam.ph), cam.tz + cam.r*sp*Math.cos(cam.th));
+  camera.up.set(0,1,0);
+  camera.lookAt(cam.tx, cam.ty, cam.tz);
+}
+function goView(v){
+  camGoal = VIEWS[v]();
+  // 绕最短方向转
+  while (camGoal.th - cam.th > Math.PI) camGoal.th -= 2*Math.PI;
+  while (camGoal.th - cam.th < -Math.PI) camGoal.th += 2*Math.PI;
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+}
+function clearViewBtns(){ document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed','false')); }
+
+const ptrs = new Map();
+let tapStart = null, gesture = null;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY, btn:e.button});
+  if (ptrs.size === 1) tapStart = {x:e.clientX, y:e.clientY, t:performance.now()};
+  else tapStart = null;
+  gesture = null;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const nx = e.clientX, ny = e.clientY;
+  if (ptrs.size === 1){
+    const dx = nx - p.x, dy = ny - p.y;
+    if (tapStart && Math.hypot(nx-tapStart.x, ny-tapStart.y) > 8) tapStart = null;
+    if (!tapStart){
+      camGoal = null; clearViewBtns();
+      if (p.btn === 2 || e.shiftKey) pan(dx, dy);
+      else { cam.th -= dx*0.0065; cam.ph = Math.min(Math.PI/2 - 0.01, Math.max(0.012, cam.ph - dy*0.0065)); }
+    }
+  } else if (ptrs.size === 2){
+    const [a, b] = [...ptrs.values()];
+    const before = {mx:(a.x+b.x)/2, my:(a.y+b.y)/2, d:Math.hypot(a.x-b.x, a.y-b.y)};
+    p.x = nx; p.y = ny;
+    const [a2, b2] = [...ptrs.values()];
+    const after = {mx:(a2.x+b2.x)/2, my:(a2.y+b2.y)/2, d:Math.hypot(a2.x-b2.x, a2.y-b2.y)};
+    camGoal = null; clearViewBtns();
+    if (before.d > 10) cam.r = Math.min(400, Math.max(20, cam.r * before.d/after.d));
+    pan(after.mx-before.mx, after.my-before.my);
+    return;
+  }
+  p.x = nx; p.y = ny;
+});
+function endPtr(e){
+  const had = ptrs.has(e.pointerId);
+  ptrs.delete(e.pointerId);
+  if (had && tapStart && ptrs.size === 0 && performance.now() - tapStart.t < 600) onTap(e.clientX, e.clientY);
+  tapStart = null;
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); tapStart = null; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); camGoal = null; clearViewBtns();
+  cam.r = Math.min(400, Math.max(20, cam.r * Math.exp(e.deltaY*0.0012)));
+}, {passive:false});
+function pan(dx, dy){
+  const s = cam.r * Math.tan(camera.fov*Math.PI/360) * 2 / canvas.clientHeight;
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  cam.tx += (-dx*right.x + dy*up.x)*s; cam.ty += (-dx*right.y + dy*up.y)*s; cam.tz += (-dx*right.z + dy*up.z)*s;
+}
+
+// ---------- 点击 ----------
+const ray = new THREE.Raycaster();
+function onTap(cx, cy){
+  const rc = canvas.getBoundingClientRect();
+  const v = new THREE.Vector2(((cx-rc.left)/rc.width)*2-1, -((cy-rc.top)/rc.height)*2+1);
+  ray.setFromCamera(v, camera);
+  const targets = [work.mesh]; if (st.fr) targets.unshift(frMesh);
+  const hit = ray.intersectObjects(targets, false)[0];
+  if (!hit || hit.point.x < 0 || hit.point.x > LF || Math.abs(hit.point.z) > PW/2){
+    if (st.mode === 'look' && st.sel !== null){ st.sel = null; mark({paint:true, rods:true}); }
+    return;
+  }
+  const x = hit.point.x, z = hit.point.z;
+  if (st.mode === 'look'){
+    st.sel = Math.round(gap(x,z) / (st.lam/2000));
+    mark({paint:true, rods:true});
+  } else {
+    st.defects.push({x, z, type: st.mode});
+    mark({s:true, geo:true, rods:true});
+  }
+}
+
+// ---------- 文字 ----------
+const overlay = document.getElementById('overlay');
+const F2 = (a,b) => '<span class="frac"><span>'+a+'</span><span>'+b+'</span></span>';
+function updateOverlay(){
+  const half = st.lam/2000;
+  if (st.mode !== 'look'){
+    overlay.innerHTML = '点工件表面上的一处，放一个' + (st.mode === 'dip' ? '凹坑' : '凸起') + '。';
+  } else if (st.sel === null){
+    overlay.innerHTML = '';
+  } else if (st.sel === 0){
+    overlay.innerHTML = '接触边：空气层厚度 <i>d</i> = 0，这里是一条暗纹。';
+  } else {
+    overlay.innerHTML = '这条暗纹下面，空气层厚度处处相同：<i>d</i> = ' + st.sel + ' × ' + F2('<i>λ</i>','2') +
+      ' = <b>' + (st.sel*half).toFixed(2) + ' μm</b>';
+  }
+  const dx = st.lam/1000 * LW / (2*st.h);
+  document.getElementById('read').innerHTML =
+    '相邻暗纹的空气层厚度差 ' + F2('<i>λ</i>','2') + ' = <span class="num">' + half.toFixed(3) + ' μm</span><br>' +
+    '平整时相邻暗纹间距 Δ<i>x</i> = <span class="num">' + dx.toFixed(1) + ' mm</span>';
+}
+
+// 名称标签
+const LBLS = [
+  {t:'样板', p:() => [PL*0.32, st.h*st.k*PL*0.32/LW + TT + 0.2, -PW/2]},
+  {t:'工件（待测平面）', p:() => [PL*0.5, -WD*0.55, PW/2]},
+  {t:'薄片', p:() => [LW, st.h*st.k + 1.6, PW/2 + 1.5]},
+  {t:'空气薄膜', p:() => [PL*0.72, st.h*st.k*PL*0.72/LW/2, PW/2 + 0.2]},
+  {t:'接触边', p:() => [-1.5, 0.4, PW/2 + 1]},
+  {t:'单色光', p:() => [15, st.h*st.k*15/LW + TT + 15.5, 8], ray:true}
+];
+const lblBox = document.getElementById('labels');
+LBLS.forEach(L => { L.el = document.createElement('div'); L.el.className = 'lbl'; L.el.textContent = L.t; lblBox.appendChild(L.el); });
+const tmpV = new THREE.Vector3();
+function placeLabels(){
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  for (const L of LBLS){
+    const show = st.lbl && (!L.ray || st.ray) && !(L.t === '样板' && !st.tpl);
+    if (!show){ L.el.classList.add('hide'); continue; }
+    tmpV.set(...L.p()).project(camera);
+    if (tmpV.z > 1 || tmpV.z < -1){ L.el.classList.add('hide'); continue; }
+    L.el.classList.remove('hide');
+    L.el.style.left = ((tmpV.x+1)/2*w) + 'px';
+    L.el.style.top = ((1-tmpV.y)/2*h) + 'px';
+  }
+}
+
+// ---------- 控件 ----------
+const $ = id => document.getElementById(id);
+function syncVals(){
+  const c = lamRGB(st.lam);
+  $('lamV').textContent = st.lam + ' nm';
+  $('lamSw').style.background = 'rgb('+c.join(',')+')';
+  $('hV').textContent = st.h.toFixed(1) + ' μm';
+  $('depV').textContent = st.A.toFixed(2) + ' μm';
+  $('exV').textContent = Math.round(st.k*1000) + ' 倍';
+}
+$('lam').addEventListener('input', e => { st.lam = +e.target.value; syncVals(); updateRays(); mark({paint:true, rods:true}); });
+$('hh').addEventListener('input', e => { st.h = +e.target.value; syncVals(); mark({d:true, tpl:true, rods:true}); });
+$('dep').addEventListener('input', e => { st.A = +e.target.value; syncVals(); mark({s:true, geo:true, rods:true}); });
+$('ex').addEventListener('input', e => { st.k = +e.target.value; syncVals(); mark({geo:true, tpl:true, rods:true}); });
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => goView(b.dataset.v)));
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => {
+  st.mode = b.dataset.m;
+  document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  updateOverlay();
+}));
+const PRESETS = {
+  flat: [], dip: [{x:22, z:0, type:'dip'}], bump: [{x:22, z:0, type:'bump'}],
+  scratch: [{x:22, z:3, type:'scratch'}],
+  both: [{x:15, z:-6.5, type:'dip'}, {x:28, z:6.5, type:'bump'}]
+};
+document.querySelectorAll('#presets button').forEach(b => b.addEventListener('click', () => {
+  st.defects = PRESETS[b.dataset.p].map(d => ({...d})); st.sel = null;
+  mark({s:true, geo:true, rods:true, paint:true});
+}));
+$('undo').addEventListener('click', () => { st.defects.pop(); mark({s:true, geo:true, rods:true}); });
+$('clear').addEventListener('click', () => { st.defects = []; mark({s:true, geo:true, rods:true}); });
+function chk(id, key, fn){ $(id).addEventListener('change', e => { st[key] = e.target.checked; fn(); }); }
+chk('cTpl', 'tpl', () => { tplGroup.visible = st.tpl; });
+chk('cFr', 'fr', () => { frMesh.visible = st.fr; });
+chk('cCt', 'ct', () => mark({paint:true}));
+chk('cRay', 'ray', () => { rayGroup.visible = st.ray; });
+chk('cLbl', 'lbl', () => {});
+$('ruleBtn').addEventListener('click', () => {
+  const on = $('rule').classList.toggle('show');
+  $('ruleBtn').setAttribute('aria-pressed', on);
+});
+
+// ---------- 主循环 ----------
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/Math.max(1,h); camera.updateProjectionMatrix();
+}
+new ResizeObserver(() => { resize(); }).observe(stage);
+function loop(){
+  if (camGoal){
+    let done = true;
+    for (const k of ['tx','ty','tz','th','ph','r']){
+      cam[k] += (camGoal[k]-cam[k])*0.14;
+      if (Math.abs(camGoal[k]-cam[k]) > 1e-3*(k === 'r' ? 50 : 1)) done = false;
+    }
+    if (done){ Object.assign(cam, camGoal); camGoal = null; }
+  }
+  if (Object.keys(need).length) flush();
+  applyCam();
+  renderer.render(scene, camera);
+  placeLabels();
+  requestAnimationFrame(loop);
+}
+st.defects = PRESETS.dip.map(d => ({...d}));
+syncVals(); resize();
+Object.assign(cam, VIEWS.iso());
+updateOverlay();
+loop();
+})();
+</script>
+</body>
+</html>
