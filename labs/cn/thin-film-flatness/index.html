@@ -142,7 +142,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
       同一条暗纹下面，空气层厚度处处相同（等厚干涉）。<br>
       条纹弯向接触边（空气层薄的一侧）：条纹下方<b>凹</b>下；<br>
       条纹弯向薄片（空气层厚的一侧）：条纹下方<b>凸</b>起。<br>
-      青色虚线是等光程差参考线：工件平整时暗纹应在的位置，拿弯曲的暗纹和它比一比。
+      橙色竖线是等光程差参考线：从工件表面到样板下表面，长度都是这条暗纹下的空气层厚度 <i>d</i>，光程差 2<i>d</i> 处处相同。灰白细线是工件平整时这排竖线的位置；有凹坑时，竖线要水平移到空气层厚度仍是 <i>d</i> 的地方。
     </div>
   </div>
 </div>
@@ -304,29 +304,6 @@ const frMesh = new THREE.Mesh(frGeo, frMat);
 frMesh.renderOrder = 1; tpl.renderOrder = 2; tplEdges.renderOrder = 3;
 scene.add(frMesh);
 
-// 等光程差参考线：工件平整时暗纹应在的位置，青色粗虚线，画在条纹面上方，始终显示在最上层
-const refMat = new THREE.MeshBasicMaterial({color:0x00E5FF, side:THREE.DoubleSide, depthTest:false, transparent:true, opacity:0.95});
-const refMesh = new THREE.Mesh(new THREE.BufferGeometry(), refMat);
-refMesh.renderOrder = 5; scene.add(refMesh);
-let refKey = '';
-function updateRef(){
-  const key = st.lam + '|' + st.h + '|' + st.k;
-  if (key === refKey) return; refKey = key;
-  const slope = st.h*st.k/LW, dx = (st.lam/2000)*LW/st.h, w = 0.22, e = 0.08;
-  const DASH = 1.8, GAP = 1.0, pos = [];
-  for (let m = 1; m*dx <= LF - 0.3; m++){
-    const x = m*dx;
-    for (let z = -PW/2; z < PW/2; z += DASH + GAP){
-      const z2 = Math.min(PW/2, z + DASH), y0 = slope*(x-w) + e, y1 = slope*(x+w) + e;
-      pos.push(x-w,y0,z, x+w,y1,z, x-w,y0,z2,  x+w,y1,z, x+w,y1,z2, x-w,y0,z2);
-    }
-  }
-  refMesh.geometry.dispose();
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  refMesh.geometry = g;
-}
-
 // 薄片
 const strip = new THREE.Mesh(new THREE.BoxGeometry(2, 1, PW*0.96),
   new THREE.MeshLambertMaterial({color:0xE3A04F}));
@@ -369,17 +346,28 @@ function updateRays(){
   }
 }
 
-// 等厚线上的竖直“尺子”：样板下表面到工件表面的距离
+// 等光程差参考线：一排竖直线段，从工件表面到样板下表面，长度都是这条暗纹下的空气层厚度 d（光程差 2d 相同）
+// 灰白细线是工件平整时这排线段应在的位置；有凹坑、凸起时，橙色线段水平移到空气层厚度仍为 d 的地方
 const rodGroup = new THREE.Group(); scene.add(rodGroup);
-const rodMat = new THREE.MeshBasicMaterial({color:0xFFB020});
-const rodGeo = new THREE.CylinderGeometry(0.16,0.16,1,10);
-const dotGeo = new THREE.SphereGeometry(0.32, 12, 8);
+const rodMat = new THREE.MeshBasicMaterial({color:0xFF8A00});
+const ghostMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, transparent:true, opacity:0.55, depthWrite:false});
+const rodGeo = new THREE.CylinderGeometry(0.24,0.24,1,10);
+const ghostGeo = new THREE.CylinderGeometry(0.11,0.11,1,8);
+const dotGeo = new THREE.SphereGeometry(0.42, 12, 8);
+function defaultM(){ return Math.max(1, Math.round(st.h/(st.lam/2000)/2)); }
+function curSel(){ return st.sel !== null ? st.sel : (st.ref ? defaultM() : null); }
 function updateRods(){
   while (rodGroup.children.length) rodGroup.remove(rodGroup.children[0]);
-  if (st.sel === null) return;
-  const d0 = st.sel * st.lam/2000;
-  for (let n=0;n<11;n++){
-    const z = -PW/2 + 1.6 + (PW-3.2)*n/10;
+  const m = curSel();
+  if (m === null) return;
+  const d0 = m * st.lam/2000, NR = 19;
+  const xf = d0*LW/st.h;
+  for (let n=0;n<NR;n++){
+    const z = -PW/2 + 1.2 + (PW-2.4)*n/(NR-1);
+    if (d0 > 0 && xf <= LF){
+      const gh = new THREE.Mesh(ghostGeo, ghostMat);
+      gh.scale.y = d0*st.k; gh.position.set(xf, d0*st.k/2, z); rodGroup.add(gh);
+    }
     let prev = gap(0,z) - d0;
     for (let x=0.04; x<=LF; x+=0.04){
       const cur = gap(x,z) - d0;
@@ -420,7 +408,7 @@ function computeD(){
 const iLF = Math.round(LF/PL*(TW-1));
 function paint(){
   const lam = st.lam/1000, half = lam/2, c = lamRGB(st.lam);
-  const hasSel = st.sel !== null, d0 = hasSel ? st.sel*half : 0;
+  const cs = curSel(), hasSel = cs !== null, d0 = hasSel ? cs*half : 0;
   const F = frTex.img.data, W = wkTex.img.data;
   for (let j=0;j<TH;j++) for (let i=0;i<TW;i++){
     const n = j*TW+i, q = 4*n, d = dGrid[n], g = gGrid[n];
@@ -475,7 +463,6 @@ function flush(){
   if (need.geo) updateWorkGeom();
   if (need.tpl){ updateTplGeom(); updateRays(); }
   if (need.rods) updateRods();
-  if (need.tpl || need.paint) updateRef();
   if (need.s || need.d || need.paint || need.rods) updateOverlay();
   need = {};
 }
@@ -612,8 +599,11 @@ function stepAction(now){
     if (g !== d.g){ d.g = g; mark({s:true, geo:true}); }
     d.mesh.position.set(d.x, surfY() + 0.25 + 12*(1-fall), d.z);
   }
-  if (t >= 1.45){ lift = 0; hammer.visible = false; d.g = 1; act = null; mark({s:true, geo:true, rods:true}); }
-  tplGroup.position.y = lift; frMesh.position.y = lift; rayGroup.position.y = lift; refMesh.position.y = lift;
+  if (t >= 1.45){ lift = 0; hammer.visible = false; d.g = 1; act = null;
+    st.sel = Math.max(1, Math.round((st.h*d.x/LW)/(st.lam/2000)));
+    mark({s:true, geo:true, rods:true, paint:true}); }
+  tplGroup.position.y = lift; frMesh.position.y = lift; rayGroup.position.y = lift;
+  rodGroup.visible = lift === 0;
   frMat.opacity = 0.93*(1 - Math.min(1, lift/4));
   frMesh.visible = st.fr && frMat.opacity > 0.01;
 }
@@ -652,7 +642,7 @@ function updateOverlay(){
       ? '点工件上的一处：抬起样板，用锤子敲一下，再放回样板。'
       : '点工件上的一处：抬起样板，粘一粒碎屑，再放回样板。';
   } else if (st.sel === null){
-    overlay.innerHTML = '';
+    overlay.innerHTML = st.ref ? '橙色竖线：这条暗纹下面的空气层厚度，长度都相同。点另一条暗纹可以换一排。' : '';
   } else if (st.sel === 0){
     overlay.innerHTML = '接触边：空气层厚度 <i>d</i> = 0，这里是一条暗纹。';
   } else {
@@ -727,7 +717,7 @@ function chk(id, key, fn){ $(id).addEventListener('change', e => { st[key] = e.t
 chk('cTpl', 'tpl', () => { tplGroup.visible = st.tpl; });
 chk('cFr', 'fr', () => { frMesh.visible = st.fr && lift === 0; });
 chk('cCt', 'ct', () => mark({paint:true}));
-chk('cRef', 'ref', () => { refMesh.visible = st.ref; });
+chk('cRef', 'ref', () => mark({paint:true, rods:true}));
 chk('cRay', 'ray', () => { rayGroup.visible = st.ray; });
 chk('cLbl', 'lbl', () => {});
 $('ruleBtn').addEventListener('click', () => {
