@@ -119,7 +119,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
     </div>
     <div class="sl">
       <label for="dep">每次敲出、粘上的深浅</label><span class="val" id="depV"></span>
-      <input type="range" id="dep" min="0.05" max="0.6" step="0.01" value="0.2">
+      <input type="range" id="dep" min="0.1" max="0.8" step="0.01" value="0.35">
     </div>
     <div class="sl">
       <label for="ex">竖直方向放大</label><span class="val" id="exV"></span>
@@ -131,6 +131,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
     <div class="chks">
       <label class="chk"><input type="checkbox" id="cTpl" checked>样板</label>
       <label class="chk"><input type="checkbox" id="cFr" checked>干涉条纹</label>
+      <label class="chk"><input type="checkbox" id="cRef" checked>等光程差参考线</label>
       <label class="chk"><input type="checkbox" id="cCt">工件上的等厚线</label>
       <label class="chk"><input type="checkbox" id="cRay" checked>入射光</label>
       <label class="chk"><input type="checkbox" id="cLbl" checked>名称</label>
@@ -140,7 +141,8 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
     <div class="rule" id="rule">
       同一条暗纹下面，空气层厚度处处相同（等厚干涉）。<br>
       条纹弯向接触边（空气层薄的一侧）：条纹下方<b>凹</b>下；<br>
-      条纹弯向薄片（空气层厚的一侧）：条纹下方<b>凸</b>起。
+      条纹弯向薄片（空气层厚的一侧）：条纹下方<b>凸</b>起。<br>
+      白色虚线是等光程差参考线：工件平整时暗纹应在的位置，拿弯曲的暗纹和它比一比。
     </div>
   </div>
 </div>
@@ -162,13 +164,13 @@ const LF = 41;        // 条纹区域到此为止（再往右是薄片）
 const LW = 42;        // 接触边到薄片中心的距离，空气层厚度 h·x/LW
 const TT = 2.4;       // 样板画出来的厚度（示意）
 const WD = 6;         // 工件画出来的厚度（示意）
-const SIG_DENT = 2.6, SIG_CRUMB = 1.7;   // 敲出的凹坑、碎屑造成的凸起的半径尺度 mm
+const SIG_DENT = 3.4, SIG_CRUMB = 2.3;   // 敲出的凹坑、碎屑造成的凸起的半径尺度 mm
 const TW = 860, TH = 600;   // 纹理分辨率（覆盖 x∈[0,PL], z∈[-PW/2,PW/2]）
 
 const st = {
-  lam: 600, h: 3, A: 0.2, k: 2.5,
+  lam: 600, h: 3, A: 0.35, k: 2.5,
   defects: [], mode: 'look', sel: null, selPt: null,
-  tpl: true, fr: true, ct: false, ray: true, lbl: true
+  tpl: true, fr: true, ct: false, ref: true, ray: true, lbl: true
 };
 
 // ---------- 物理 ----------
@@ -397,6 +399,7 @@ function paint(){
   const lam = st.lam/1000, half = lam/2, c = lamRGB(st.lam);
   const hasSel = st.sel !== null, d0 = hasSel ? st.sel*half : 0;
   const F = frTex.img.data, W = wkTex.img.data;
+  const pxD = st.h/LW * PL/(TW-1);   // 平整时，相邻像素之间空气层厚度之差
   for (let j=0;j<TH;j++) for (let i=0;i<TW;i++){
     const n = j*TW+i, q = 4*n, d = dGrid[n], g = gGrid[n];
     let r, gg, b;
@@ -410,12 +413,29 @@ function paint(){
       const dist = Math.abs(d - d0)/g;
       hl = dist < 2.6 ? 1 : dist < 4 ? (4-dist)/1.4 : 0;
     }
+    // 等光程差参考线：工件平整时暗纹应在的位置（虚线）
+    let ref = 0;
+    if (st.ref && i <= iLF && (j % 18) < 11){
+      const df = st.h*px2x(i)/LW, dist = Math.abs(df - Math.round(df/half)*half)/pxD;
+      ref = dist < 1.3 ? 0.95 : dist < 2.2 ? 0.95*(2.2-dist)/0.9 : 0;
+    }
+    r += (235-r)*ref; gg += (245-gg)*ref; b += (255-b)*ref;
     F[q]   = r + (255-r)*hl;
     F[q+1] = gg + (176-gg)*hl;
     F[q+2] = b + (32-b)*hl;
     F[q+3] = 255;
-    // 工件表面
+    // 工件表面：凹下处偏蓝、凸起处偏棕，再按坡度加明暗，让凹坑、凸起看得出来
     let wr = 196, wg = 206, wb = 211;
+    const sv = sGrid[n];
+    if (sv !== 0){
+      const u = Math.max(-1, Math.min(1, sv/0.35));
+      if (u < 0){ wr += (95-wr)*(-u)*0.8; wg += (130-wg)*(-u)*0.8; wb += (185-wb)*(-u)*0.8; }
+      else { wr += (200-wr)*u*0.8; wg += (150-wg)*u*0.8; wb += (100-wb)*u*0.8; }
+      const sx = (sGrid[j*TW+Math.min(TW-1,i+1)] - sGrid[j*TW+Math.max(0,i-1)]);
+      const sz = (sGrid[Math.min(TH-1,j+1)*TW+i] - sGrid[Math.max(0,j-1)*TW+i]);
+      const sh = Math.max(-60, Math.min(60, -(sx - sz)*900));
+      wr += sh; wg += sh; wb += sh;
+    }
     if (st.ct && i <= iLF){
       const m = Math.round(d/half), dist = Math.abs(d - m*half)/g;
       const a = dist < 1.1 ? 0.75 : dist < 2 ? 0.75*(2-dist)/0.9 : 0;
@@ -691,6 +711,7 @@ function chk(id, key, fn){ $(id).addEventListener('change', e => { st[key] = e.t
 chk('cTpl', 'tpl', () => { tplGroup.visible = st.tpl; });
 chk('cFr', 'fr', () => { frMesh.visible = st.fr && lift === 0; });
 chk('cCt', 'ct', () => mark({paint:true}));
+chk('cRef', 'ref', () => mark({paint:true}));
 chk('cRay', 'ray', () => { rayGroup.visible = st.ray; });
 chk('cLbl', 'lbl', () => {});
 $('ruleBtn').addEventListener('click', () => {
