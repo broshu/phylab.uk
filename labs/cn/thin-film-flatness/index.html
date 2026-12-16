@@ -214,7 +214,12 @@ function lamRGB(nm){
 // ---------- three.js 场景 ----------
 const canvas = document.getElementById('c3');
 const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:true}); }
+catch (err){
+  document.getElementById('overlay').textContent = '这台设备的浏览器不能显示三维画面（不支持 WebGL）。请换用新版 Chrome 或 Edge 打开。';
+  return;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x16252B);
@@ -456,9 +461,9 @@ function flush(){
 const cam = {tx:PL/2, ty:0, tz:0, th:0.62, ph:1.0, r:100};
 let camGoal = null;
 const VIEWS = {
-  iso: () => ({tx:PL/2, ty:2, tz:0, th:0.62, ph:1.0, r:fitR()*1.25}),
+  iso: () => ({tx:PL/2, ty:0, tz:0, th:0.62, ph:1.0, r:fitR()*1.5}),
   top: () => ({tx:PL/2, ty:0, tz:0, th:0, ph:0.012, r:fitR()}),
-  side:() => ({tx:PL/2, ty:2, tz:0, th:0, ph:Math.PI/2 - 0.03, r:fitR()*0.95})
+  side:() => ({tx:PL/2, ty:5, tz:0, th:0, ph:Math.PI/2 - 0.03, r:fitR()*1.45})
 };
 function fitR(){
   const asp = canvas.clientWidth/Math.max(1,canvas.clientHeight);
