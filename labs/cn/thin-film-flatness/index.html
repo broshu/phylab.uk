@@ -152,6 +152,12 @@ label.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
   </div>
 </div>
 
+<script>
+window.addEventListener('error', function(e){
+  var o = document.getElementById('overlay');
+  if (o) o.textContent = '出错了：' + (e.message || e.error || '') + (e.lineno ? '（第 ' + e.lineno + ' 行）' : '');
+});
+</script>
 <script src="vendor/three.min.js"></script>
 <script>
 (function(){
