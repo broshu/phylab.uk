@@ -242,8 +242,9 @@ export function start(root) {
     if (!source && !(navigator.maxTouchPoints > 0)) msgEl.textContent = "Connect an Xbox controller and press any button on it";
     else if (state === "ready") msgEl.textContent = source === "touch" ? "" : "Hold the right trigger to pick up the hammer";
     else if (state === "held") msgEl.textContent = source === "touch" ? "" : "Circle the left stick, then let go of the trigger";
-    else if (state === "landed") msgEl.textContent = source === "touch" ? "" : "Hold the right trigger for the next throw";
+    else if (state === "landed") msgEl.textContent = source === "touch" ? "Tap Hold or New for the next throw" : "Hold the right trigger for the next throw";
     else msgEl.textContent = "";
+    msgEl.classList.toggle("big", state === "landed" && msgEl.textContent !== "");
   }
   requestAnimationFrame(frame);
 }
