@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-03",
+  "updated_at": "2026-12-18",
   "papers": [
     {
       "id": "malikova-2026-ai-physics-review",
@@ -1092,6 +1092,105 @@
       "phd_relevance_en": "Experimental evidence, including a one-week delayed test, that outcomes depend on how students use AI; a useful counterweight to studies showing that AI harms learning.",
       "reading_recommendation_en": "Read the experimental design and the results by type of AI use; skim the instrumental-variable estimates.",
       "limitations_en": "Undergraduates at one liberal-arts college, with reading and writing tasks rather than physics problem solving. A working paper that has not yet been peer reviewed in a journal."
+    },
+    {
+      "id": "kiraz-2026-ai-generated-physics-simulations",
+      "status": "published",
+      "title": "AI-generated physics simulations under the microscope: implications for high school physics education",
+      "authors": [
+        "Fatmanur Kiraz",
+        "Ulku Seher Budak",
+        "Osman Aksit"
+      ],
+      "year": 2026,
+      "published_date": "2026-11-26",
+      "source": "Physics Education",
+      "doi": "10.1088/1361-6552/aebf42",
+      "url": "https://iopscience.iop.org/article/10.1088/1361-6552/aebf42",
+      "topics": [
+        "ai",
+        "simulation"
+      ],
+      "evidence_type": "Comparative evaluation of AI-generated materials (no student data)",
+      "reading_priority": "read",
+      "key_finding_zh": "用 ChatGPT、Claude 和 Gemini 在零样本提示下为五个高中物理主题生成交互式模拟，并按技术、设计、科学质量、课堂潜力和背后的学习观评价；在这组数据中 Claude 的模拟在各类别上表现最稳定，作者强调课堂使用前须由专家核查科学准确性。",
+      "phd_relevance_zh": "与自己用 AI 生成课堂模拟和实验网页的做法直接相关，其五类评价框架可借来检查 AI 做出的教学材料。",
+      "reading_recommendation_zh": "重点读评价框架的五个类别和各模型的评分结果，再看作者对专家核查的建议。",
+      "limitations_zh": "只评价了模拟本身，没有学生使用或学习结果数据；每个模型每个主题只生成一次，且为零样本提示，结论限于这组数据。目前只读到出版社页面上的摘要。",
+      "featured": false,
+      "date_added": "2026-12-18",
+      "verified_at": "2026-12-18",
+      "verification_url": "https://iopscience.iop.org/article/10.1088/1361-6552/aebf42",
+      "key_finding_en": "Interactive simulations for five high school physics topics were generated zero-shot with ChatGPT, Claude and Gemini and rated on technical quality, design, scientific quality, classroom potential and underlying learning conception. Claude's simulations scored most consistently across categories in this dataset; the authors stress expert checks of scientific accuracy before classroom use.",
+      "phd_relevance_en": "Directly relevant to building classroom simulations and lab pages with AI; the five-category framework can be reused to check AI-made teaching materials before students use them.",
+      "reading_recommendation_en": "Read the evaluation framework and the per-model ratings, then the authors' advice on expert validation.",
+      "limitations_en": "Evaluates the simulations only, with no student use or learning outcomes. Zero-shot prompting with one simulation per model and topic, so the comparison holds only for this dataset. These notes are based on the publisher's abstract page."
+    },
+    {
+      "id": "jusriana-2026-circuits-transfer-epistemic-agency-ai",
+      "status": "published",
+      "title": "Learning transfer in electric circuits: representations and epistemic agency during AI-supported inquiry",
+      "authors": [
+        "A Jusriana",
+        "Parno",
+        "Arif Hidayat",
+        "Khaeruddin"
+      ],
+      "year": 2026,
+      "published_date": "2026-12-01",
+      "source": "Physics Education",
+      "doi": "10.1088/1361-6552/aec1b0",
+      "url": "https://iopscience.iop.org/article/10.1088/1361-6552/aec1b0",
+      "topics": [
+        "ai",
+        "transfer",
+        "scaffolding"
+      ],
+      "evidence_type": "Correlational survey study with multilevel path model (no comparison group)",
+      "reading_priority": "read",
+      "key_finding_zh": "印度尼西亚四所高中 306 名学生在同一种 AI 支持的电路探究后，独立完成不用 AI 的迁移任务；表征能力（β = .331）和认识能动性（β = .239）是与迁移成绩关系最近的正向因素，模型解释了迁移成绩 23.2% 的变异。作者明确指出不能据此推断 AI 相对其他教学的效果。",
+      "phd_relevance_zh": "给“AI 辅助下的学习能否迁移到不用 AI 的独立任务”提供了理论框架和变量（表征能力、认识能动性），可用来补 Click or Calculate 的理论部分。",
+      "reading_recommendation_zh": "精读理论框架、路径模型和不用 AI 的迁移任务设计，再看作者给出的教学建议（预测、证据检验、表征比较、模型修正）。",
+      "limitations_zh": "所有学生都接受同一种 AI 支持的探究，没有非 AI 对照组也没有随机分配，结果是相关而非因果；AI 提问支持为学生自评。目前只读到出版社页面上的摘要和概要。",
+      "featured": false,
+      "date_added": "2026-12-18",
+      "verified_at": "2026-12-18",
+      "verification_url": "https://iopscience.iop.org/article/10.1088/1361-6552/aec1b0",
+      "key_finding_en": "After the same AI-supported inquiry on electric circuits, 306 students in four Indonesian high schools completed transfer tasks without AI. Representational competence (beta = .331) and epistemic agency (beta = .239) were the strongest positive correlates of transfer, and the model explained 23.2% of the variation in transfer scores. The authors state that no effect of AI relative to other teaching can be inferred.",
+      "phd_relevance_en": "Offers a framework and measures (representational competence, epistemic agency) for asking whether learning with AI support carries over to independent work without AI, which can strengthen the theoretical grounding of AI homework studies.",
+      "reading_recommendation_en": "Read the theoretical framework, the path model and the design of the unaided transfer tasks, then the teaching recommendations on predictions, evidence tests, comparing representations and model revision.",
+      "limitations_en": "All students received the same AI-supported inquiry, with no non-AI comparison group and no random assignment, so the results are correlational. AI questioning support was self-reported. These notes are based on the publisher's abstract page."
+    },
+    {
+      "id": "maas-2026-diffraction-grating-black-box",
+      "status": "published",
+      "title": "A black box experiment with diffraction gratings: eliciting students' problem solving beyond formula application",
+      "authors": [
+        "Hendrik Maas",
+        "Gunnar Friege"
+      ],
+      "year": 2026,
+      "published_date": "2026-12-08",
+      "source": "Physics Education",
+      "doi": "10.1088/1361-6552/aec528",
+      "url": "https://iopscience.iop.org/article/10.1088/1361-6552/aec528",
+      "topics": [
+        "hands-on"
+      ],
+      "evidence_type": "Classroom pilot of a low-cost experiment (eight students' notes analysed)",
+      "reading_priority": "skim",
+      "key_finding_zh": "改编自 2023 年欧洲物理奥赛的黑箱，内含分束器和三块光栅，学生要找出光栅位置、到外壁距离和光栅常数，可走多种解法（如用屏距与一级亮纹距离的线性关系，斜率给光栅常数）。德国 12 名高年级学生试用，8 份笔记显示大多数人仍把距离相加后逐个代公式，没有人用斜率求光栅常数。",
+      "phd_relevance_zh": "说明即使任务允许多种解法，学生仍倾向于“已知—求”的套公式方式，与关注学生解决问题路径而非单纯得分的研究思路一致。",
+      "reading_recommendation_zh": "略读黑箱设计和学生解法分析；做课堂实验时可参考补充材料里的制作说明和工作单。",
+      "limitations_zh": "样本很小（8 份笔记），主要目的是检验能否在一节课内完成；工作单措辞可能引导了解法；学生来自实验条件很好的学校，没有收集先备知识数据。",
+      "featured": false,
+      "date_added": "2026-12-18",
+      "verified_at": "2026-12-18",
+      "verification_url": "https://iopscience.iop.org/article/10.1088/1361-6552/aec528",
+      "key_finding_en": "A low-cost black box adapted from the 2023 European Physics Olympiad hides a beam splitter and three gratings; students locate the gratings and find their distances and grating constants by several routes, such as a linear fit of first-maximum position against screen distance. In a pilot with twelve German upper-secondary students, most of the eight analysed notes still reverted to substituting into the standard formula, and none used the slope.",
+      "phd_relevance_en": "Shows that students fall back on given-sought formula substitution even when a task allows several solution routes, which supports research that looks at students' problem-solving routes rather than scores alone.",
+      "reading_recommendation_en": "Skim the black box design and the analysis of students' solutions; the supplementary construction instructions and worksheet are useful for running the experiment in class.",
+      "limitations_en": "Very small sample (eight sets of notes), mainly a test of whether the task fits one lesson. The worksheet wording may have steered strategies, the students came from a well-equipped school, and no prior-knowledge data were collected."
     }
   ]
 }
