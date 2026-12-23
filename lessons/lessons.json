@@ -3,6 +3,21 @@
   "home_count": 6,
   "lessons": [
     {
+      "slug": "forced-vibration-resonance",
+      "title": "Forced Vibration and Resonance",
+      "file": "forced-vibration-resonance/index.html"
+    },
+    {
+      "slug": "simple-pendulum",
+      "title": "The Simple Pendulum",
+      "file": "simple-pendulum/index.html"
+    },
+    {
+      "slug": "dynamic-equilibrium",
+      "title": "Dynamic Equilibrium",
+      "file": "dynamic-equilibrium/index.html"
+    },
+    {
       "slug": "olympiad-derivatives-1d-motion",
       "title": "Olympiad Problems: Derivatives & 1D Motion",
       "file": "olympiad-derivatives-1d-motion/index.html"

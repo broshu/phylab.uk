@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>if(location.protocol==='http:'&&/(^|\.)phylab\.uk$/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Simple Pendulum</title>
+<meta name="description" content="An interactive physics lesson: the ideal pendulum, restoring force, period, effective length and effective g, and six common mistakes explained with animations.">
+<link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="../olympiad-assets/deck.css">
+<link rel="stylesheet" href="../lesson-assets/lesson.css">
+<script>
+window.MathJax = {
+  tex:{inlineMath:[['\\(','\\)']], displayMath:[['\\[','\\]']]},
+  svg:{fontCache:'global', scale:1},
+  options:{skipHtmlTags:['script','noscript','style','textarea','pre','aside']}
+};
+</script>
+<script defer src="../olympiad-assets/mathjax-tex-svg.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">The Simple Pendulum</div>
+    <div class="tools">
+      <button class="btn" id="notesBtn" type="button" aria-pressed="false">Notes</button>
+      <button class="btn" id="printBtn" type="button">Save PDF</button>
+      <button class="btn" id="fsBtn" type="button">Full screen</button>
+    </div>
+  </header>
+  <div class="stagewrap">
+    <div class="stage" id="stage"><div class="canvas" id="canvas">
+<section id="cover" class="dark">
+<svg class="f" viewBox="0 0 560 1080" width="560" height="1080" style="position:absolute;left:1240px;top:0" role="img" aria-label="A pendulum and its path">
+<rect x="160" y="96" width="240" height="14" fill="#3A4B5C"/><path d="M280,110 V760" stroke="#3A4B5C" stroke-width="3" stroke-dasharray="10 12"/><path d="M130,711 A620,620 0 0,0 430,711" fill="none" stroke="#3A4B5C" stroke-width="3" stroke-dasharray="10 12"/>
+<path d="M280,110 L130,711" stroke="#5B6E80" stroke-width="3" opacity=".5"/><circle cx="130" cy="711" r="36" fill="#5B6E80" opacity=".5"/><path d="M280,110 V730" stroke="#8FA3B5" stroke-width="3" opacity=".7"/><circle cx="280" cy="730" r="36" fill="#8FA3B5" opacity=".7"/>
+<path d="M280,110 L430,711" stroke="#F6F4EE" stroke-width="4"/><circle cx="430" cy="711" r="40" fill="#E0773A"/><circle cx="280" cy="110" r="9" fill="#F6F4EE"/></svg>
+<p class="eyebrow">Mechanical Vibrations</p><h1 style="font-size:150px;width:1080px">The Simple Pendulum</h1><p class="lead">The key ideas, and six mistakes worth making once</p>
+
+<aside>Click, tap or use the arrow keys to move on. Click near the left edge to go back.</aside>
+</section>
+<section id="model">
+<div class="head"><p class="eyebrow">Idea 1 of 4</p><h2>The simple pendulum: an ideal model</h2></div>
+<div class="row"><div class="col"><div class="card line"><p class="num">1</p><p style="font-size:32px"><b>A thin string</b> whose length does not change and whose mass is negligible compared with the bob.</p></div><div class="card line"><p class="num">2</p><p style="font-size:32px"><b>A small, dense bob</b> whose diameter is negligible compared with the string.</p></div><div class="card line"><p class="num">3</p><p style="font-size:32px"><b>A fixed pivot.</b> Pull the bob aside through a small angle and release it from rest.</p></div>
+<div class="card ink" data-build-in="fade 1"><p class="tag">How to measure the length</p><p style="font-size:32px">From the pivot to the <b>centre of the bob</b>: \(l=L+\dfrac{d}{2}\)</p><p class="mute" style="font-size:26px">\(L\) is the length of the string and \(d\) is the diameter of the bob.</p></div></div>
+<canvas data-anim="model" width="560" height="680" data-still="0.3" role="img" aria-label="A swinging pendulum with its length and angle marked"></canvas></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">2 / 13</p>
+<aside>One click reveals how to measure the length.</aside>
+</section>
+<section id="restoring-force">
+<div class="head"><p class="eyebrow">Idea 2 of 4</p><h2>The restoring force is the part of gravity along the arc</h2></div>
+<div class="row"><canvas data-anim="force" width="640" height="720" data-still="0.4" role="img" aria-label="Forces on a pendulum bob: tension, weight and the two components of the weight"></canvas>
+<div class="col"><div class="card"><p style="font-size:36px">\(F=mg\sin\theta\)</p><p class="mute">When the angle is small, \(\sin\theta\approx\theta\approx\dfrac{x}{l}\), so</p><p style="font-size:36px">\(F=-\dfrac{mg}{l}\,x=-kx\)</p><p class="blue"><b>→ For \(\theta<5^\circ\) a pendulum moves very nearly in simple harmonic motion.</b></p></div>
+<div class="card key" data-build-in="fade 1"><h3>Restoring force ≠ resultant force</h3><p class="mute">Along the string, the resultant provides the centripetal force: \(F_T-mg\cos\theta=m\dfrac{v^2}{l}\)</p></div>
+<div class="card key" data-build-in="fade 2"><h3>At the lowest point \(O\)</h3><p class="mute">The restoring force is zero, but the resultant is <b>not zero</b>. It points straight up, towards the pivot.</p></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">3 / 13</p>
+<aside>The label at the lowest point appears each time the bob passes through it.</aside>
+</section>
+<section id="period">
+<div class="head"><p class="eyebrow">Idea 3 of 4</p><h2>The period depends only on the length and on \(g\)</h2></div>
+<div class="row top"><div class="card center" style="flex:0 0 840px;align-items:center;justify-content:space-between;padding:36px"><p style="font-size:60px">\[T=2\pi\sqrt{\frac{l}{g}}\]</p><p class="mute" style="font-size:26px;text-align:center">First derived by Christiaan Huygens · valid for small angles, \(\theta<5^\circ\)</p><canvas data-anim="period" width="740" height="330" data-still="0.2" role="img" aria-label="Three pendulums: a small swing, a wide swing with a heavy bob, and a string 2.25 times as long"></canvas></div>
+<div class="col" style="justify-content:space-between"><div class="card" data-build-in="fade 1"><h3>It does not depend on the amplitude</h3><p class="mute">Galileo is said to have noticed this while watching a lamp swing in the cathedral of Pisa.</p></div><div class="card" data-build-in="fade 2"><h3>It does not depend on the mass</h3><p class="mute">Change a light bob for a heavy one and the period stays the same.</p></div><div class="card" data-build-in="fade 3"><h3>Longer \(l\) or smaller \(g\) → longer \(T\)</h3><p class="mute">Move a pendulum clock from Oslo to Singapore, where \(g\) is smaller, and it runs slow.</p></div><div class="card ink" data-build-in="fade 4"><h3>A seconds pendulum</h3><p class="mute">Its period is \(T=2\ \mathrm{s}\) and its length is about \(1\ \mathrm{m}\).</p></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">4 / 13</p>
+<aside>Ask for predictions before each click: amplitude, mass, length and gravity.</aside>
+</section>
+<section id="effective">
+<div class="head"><p class="eyebrow">Idea 4 of 4</p><h2>Same formula, new situations: effective length and effective \(g\)</h2></div>
+<div class="row top" style="flex:none"><div class="card" style="flex:1.25"><h3 class="blue">The length changes</h3><table class="tight"><tr><th>Situation</th><th>Effective length</th><th style="white-space:nowrap">Effective \(g\)</th></tr>
+<tr><td>Bob of radius \(r\) on two strings, at angle \(\alpha\) to the bar</td><td>\(l\sin\alpha+r\)</td><td>\(g\)</td></tr>
+<tr><td>String that catches on a peg</td><td>\(l_1\), then \(l_2\)</td><td>\(g\)</td></tr>
+<tr><td>Small slide in a smooth bowl of radius \(R\)</td><td>\(R-r\)</td><td>\(g\)</td></tr>
+<tr><td>Pendulum on a smooth slope at angle \(\alpha\)</td><td>\(l+r\)</td><td>\(g\sin\alpha\)</td></tr></table>
+<p class="mute" style="font-size:24px">With a peg: \(T=\pi\sqrt{\dfrac{l_1}{g}}+\pi\sqrt{\dfrac{l_2}{g}}\). A ball that <b>rolls</b> in the bowl also has to spin, so it takes longer.</p></div>
+<div class="card" style="flex:1" data-build-in="fade 1"><h3 class="blue">The effective \(g\) changes</h3><table class="tight"><tr><th>Situation</th><th style="white-space:nowrap">Effective \(g\)</th></tr>
+<tr><td>Lift accelerating upwards at \(a\)</td><td>\(g+a\)</td></tr><tr><td>Lift accelerating downwards at \(a\)</td><td>\(g-a\)</td></tr><tr><td>Positive charge, electric field down</td><td>\(g+\dfrac{qE}{m}\)</td></tr><tr><td>Positive charge, electric field up, \(qE&lt;mg\)</td><td>\(g-\dfrac{qE}{m}\)</td></tr></table></div></div>
+<div class="card key" data-build-in="fade 2"><p style="font-size:26px"><b>One method for all of them:</b> let the bob hang at rest relative to its surroundings and find the tension \(F_T\). Then \(g_{\mathrm{eff}}=\dfrac{F_T}{m}\) and \(T=2\pi\sqrt{\dfrac{l_{\mathrm{eff}}}{g_{\mathrm{eff}}}}\).</p></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">5 / 13</p>
+<aside>A ball that rolls without slipping in the bowl has a period longer by a factor of √(7/5) than one that slides.</aside>
+</section>
+<section id="mistakes" class="dark">
+<p class="eyebrow">Part 2</p><h1 style="font-size:104px">Six common mistakes</h1><p class="lead">First say what goes wrong, then find a better way to think.</p><div class="grid3" style="flex:none;color:#1E2A36"><div class="card line"><p class="num">1</p><p style="font-size:32px">Which part of the swing?</p></div><div class="card line"><p class="num">2</p><p style="font-size:32px">The force at the lowest point</p></div><div class="card line"><p class="num">3</p><p style="font-size:32px">Where is the pivot really?</p></div><div class="card line"><p class="num">4</p><p style="font-size:32px">A pendulum that changes length</p></div><div class="card line"><p class="num">5</p><p style="font-size:32px">The period hidden in a tension graph</p></div><div class="card line"><p class="num">6</p><p style="font-size:32px">A pendulum on a slope</p></div></div>
+
+<aside>Each problem slide opens with the question, with a still figure where one is needed. Click 1: animation. Click 2: what goes wrong. Click 3: solution.</aside>
+</section>
+<section id="mistake-1">
+<div class="head"><p class="eyebrow">Mistake 1</p><h2>Find the quarter of the swing first</h2></div>
+<div class="row" style="align-items:flex-start;gap:36px"><div class="col" style="flex:0 0 780px;gap:18px"><p>A pendulum has a period of \(2\ \mathrm{s}\). At \(t=0\) the bob passes its lowest point \(O\), moving <b>to the left</b>. What is it doing at \(t=1.7\ \mathrm{s}\)?</p><div class="opts"><p><b>A</b>Moving left and slowing down; the restoring force is growing</p><p><b>B</b>Moving right and slowing down; the restoring force is growing</p><p><b>C</b>Moving right and speeding up; the restoring force is shrinking</p><p><b>D</b>Moving left and speeding up; the restoring force is shrinking</p></div></div>
+<div class="col" style="gap:16px"><div class="card fig" style="padding:12px" data-build-in="fade 1"><canvas data-anim="quarters" width="800" height="300" data-still="1.65" role="img" aria-label="A pendulum above a time line divided into four quarters of a period; it pauses at 1.7 seconds"></canvas></div><div class="card warn" style="padding:16px 26px" data-build-in="fade 2"><p style="font-size:26px"><b style="color:#B4521C">What goes wrong:</b> reading “moving left at the start” as “always moving left”, or mixing up the directions of the velocity and of the force.</p></div><div class="card" style="padding:18px 26px" data-build-in="fade 3"><p style="font-size:26px"><b class="blue">Answer: D</b></p><p style="font-size:26px">\(t=1.7\ \mathrm{s}\) lies between \(\frac{3}{4}T\) and \(T\): the bob is on its way from the right end back to \(O\).</p><p style="font-size:26px">So it moves left and speeds up. The displacement shrinks, and \(F=mg\sin\theta\) shrinks with it.</p></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">7 / 13</p>
+<aside>The animation pauses at 1.7 s.</aside>
+</section>
+<section id="mistake-2">
+<div class="head"><p class="eyebrow">Mistake 2</p><h2>At the lowest point the restoring force is zero, the resultant is not</h2></div>
+<div class="row" style="align-items:flex-start;gap:36px"><div class="col" style="flex:0 0 780px;gap:18px"><p>A pendulum swings between \(B\) (left) and \(C\) (right) about \(O\). Right is positive. The graph shows its displacement \(x\). Take \(\pi^2\approx10\) and \(g=10\ \mathrm{m/s^2}\). Which statement is correct?</p><div class="opts"><p><b>A</b>The resultant force on the bob is zero as it passes \(O\)</p><p><b>B</b>From \(1.2\ \mathrm{s}\) to \(1.6\ \mathrm{s}\) the kinetic energy of the bob increases</p><p><b>C</b>At \(t=0.8\ \mathrm{s}\) the bob is at \(B\)</p><p><b>D</b>The pendulum is about \(0.64\ \mathrm{m}\) long</p></div></div>
+<div class="col" style="gap:16px"><div class="card fig" style="padding:12px"><canvas data-wait="1" data-anim="graph" width="800" height="310" data-still="3" role="img" aria-label="A pendulum swings from B to C and back while its displacement graph is drawn; an arrow shows the resultant force"></canvas><i class="go" data-build-in="fade 1"></i></div><div class="card warn" style="padding:16px 26px" data-build-in="fade 2"><p style="font-size:26px"><b style="color:#B4521C">What goes wrong:</b> taking “zero restoring force” to mean “zero resultant force”, or reading the graph without checking which side is positive.</p></div><div class="card" style="padding:18px 26px" data-build-in="fade 3"><p style="font-size:26px"><b class="blue">Answer: D</b></p><p style="font-size:26px">A <b style="color:#B7354A">✗</b> At \(O\) the bob still moves on a circle: \(F_T-mg=m\dfrac{v^2}{l}&gt;0\), upwards.</p><p style="font-size:26px">B <b style="color:#B7354A">✗</b> It moves from \(O\) out to \(B\), so it slows down.</p><p style="font-size:26px">C <b style="color:#B7354A">✗</b> The displacement is at its positive maximum, so the bob is at \(C\).</p><p style="font-size:26px">D <b style="color:#247149">✓</b> \(T=1.6\ \mathrm{s}\), so \(l=\dfrac{gT^2}{4\pi^2}=\dfrac{10\times1.6^2}{4\times10}\ \mathrm{m}=0.64\ \mathrm{m}\)</p></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">8 / 13</p>
+<aside>The animation is slowed down. The arrow is the resultant force on the bob.</aside>
+</section>
+<section id="mistake-3">
+<div class="head"><p class="eyebrow">Mistake 3</p><h2>Change the plane of the swing and the pivot moves</h2></div>
+<div class="row" style="align-items:flex-start;gap:36px"><div class="col" style="flex:0 0 760px;gap:18px"><p>Two equal strings run from \(A\) and \(B\), a distance \(2d\) apart at the same height, and are tied at \(O\), where they meet at a right angle. A third string of length \(3d\) hangs from \(O\) and carries a small bob at \(C\). All swings are small. Which period is correct?</p><div class="opts"><p><b>A</b>In the plane of the strings: \(2\pi\sqrt{\dfrac{3d}{g}}\)</p><p><b>B</b>In the plane of the strings: \(4\pi\sqrt{\dfrac{d}{g}}\)</p><p><b>C</b>Perpendicular to that plane: \(2\pi\sqrt{\dfrac{3d}{g}}\)</p><p><b>D</b>Perpendicular to that plane: \(2\pi\sqrt{\dfrac{(3+\sqrt2)\,d}{g}}\)</p></div></div>
+<div class="col" style="gap:16px"><div class="line" style="align-items:flex-start;gap:24px"><div class="card fig" style="padding:12px;flex:none"><canvas data-wait="1" data-anim="strings" width="300" height="380" data-still="0.3" role="img" aria-label="First the bob swings in the plane of the strings about O; then it swings perpendicular to the plane about a point level with A and B"></canvas><i class="go" data-build-in="fade 1"></i></div><div class="col" style="gap:16px"><div class="card warn" style="padding:16px 26px" data-build-in="fade 2"><p style="font-size:26px"><b style="color:#B4521C">What goes wrong:</b> using a string length without asking which point stays still. <b>That</b> point is the pivot.</p></div><div class="card" style="padding:18px 26px" data-build-in="fade 3"><p style="font-size:26px"><b class="blue">Answer: A</b></p><p style="font-size:26px"><b>In the plane:</b> both strings hold \(O\) still, so the pivot is \(O\) and the length is \(3d\).</p><p style="font-size:26px"><b>Perpendicular:</b> \(O\) swings too. The pivot \(P\) is on \(AB\), directly above \(O\), at a height \(h=d\):</p><p style="font-size:26px">\(T=2\pi\sqrt{\dfrac{3d+d}{g}}=4\pi\sqrt{\dfrac{d}{g}}\)</p></div></div></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">9 / 13</p>
+<aside>The animation shows the two directions in turn. In the second view we look along the line AB, so the two strings overlap.</aside>
+</section>
+<section id="mistake-4">
+<div class="head"><p class="eyebrow">Mistake 4</p><h2>A pendulum that changes length: add two half periods</h2></div>
+<div class="row" style="align-items:flex-start;gap:36px"><div class="col" style="flex:0 0 720px;gap:18px"><p>A string fixed to a beam hangs straight down and just touches a thin rail on its left. The centre of the bob is \(1\ \mathrm{m}\) below the rail. When the bob swings left, the string bends at the rail. When it swings right, the whole string swings. The bob passes its lowest point \(B\) for the 1st time at \(t=0\), moving right, and for the 17th time at \(t=20\ \mathrm{s}\). Take \(g=\pi^2\ \mathrm{m/s^2}\).</p><p>(1) How far is the beam above the rail?</p><p>(2) How long does it take from the 1st pass to the 2nd?</p></div>
+<div class="col" style="gap:16px"><div class="line" style="align-items:flex-start;gap:24px"><div class="card fig" style="padding:12px;flex:none"><canvas data-wait="1" data-anim="rail" width="300" height="470" data-still="2" role="img" aria-label="A string bends at a rail when the bob swings left; a counter shows each pass of the lowest point"></canvas><i class="go" data-build-in="fade 1"></i></div><div class="col" style="gap:16px"><div class="card warn" style="padding:16px 26px" data-build-in="fade 2"><p style="font-size:26px"><b style="color:#B4521C">What goes wrong:</b> 17 passes make only 16 half swings, or 8 periods. The left and right halves have different lengths, so each half has its own time.</p></div><div class="card" style="padding:18px 26px" data-build-in="fade 3"><p style="font-size:26px"><b class="blue">(1) \(1.25\ \mathrm{m}\)</b></p><p style="font-size:26px">Whole motion: \(T=\dfrac{20}{8}\ \mathrm{s}=2.5\ \mathrm{s}\)</p><p style="font-size:26px">Short side: \(T_1=2\pi\sqrt{\dfrac{l_1}{g}}=2\ \mathrm{s}\)</p><p style="font-size:26px">\(T=\dfrac{T_1+T_2}{2}\), so \(T_2=3\ \mathrm{s}\)</p><p style="font-size:26px">\(l_1+h=\dfrac{gT_2^2}{4\pi^2}=2.25\ \mathrm{m}\), so \(h=1.25\ \mathrm{m}\)</p><p style="font-size:26px"><b class="blue">(2)</b> \(\dfrac{T_2}{2}=\) <b class="blue">\(1.5\ \mathrm{s}\)</b>, half a period on the long side</p></div></div></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">10 / 13</p>
+<aside>Count the passes together with the animation.</aside>
+</section>
+<section id="mistake-5">
+<div class="head"><p class="eyebrow">Mistake 5</p><h2>The tension repeats twice in every period</h2></div>
+<div class="row" style="align-items:flex-start;gap:36px"><div class="col" style="flex:0 0 700px;gap:18px"><p>A bob is released from rest at \(A\) and swings between \(A\) and \(C\) through the lowest point \(B\). A force sensor records the tension \(F\) in the string from the moment of release. Take \(g=10\ \mathrm{m/s^2}\). Which statement is correct?</p><div class="opts"><p><b>A</b>The pendulum is \(0.225\ \mathrm{m}\) long</p><p><b>B</b>The mass of the bob is \(0.5\ \mathrm{kg}\)</p><p><b>C</b>The bob is in equilibrium at \(A\)</p><p><b>D</b>The tension at \(B\) is less than the weight, because the bob is fastest there</p></div></div>
+<div class="col" style="gap:16px"><div class="card fig" style="padding:12px"><canvas data-wait="1" data-anim="tension" width="800" height="340" data-still="4" role="img" aria-label="A pendulum and its tension graph: two peaks of 5.04 newtons in every period"></canvas><i class="go" data-build-in="fade 1"></i></div><div class="card warn" style="padding:16px 26px" data-build-in="fade 2"><p style="font-size:26px"><b style="color:#B4521C">What goes wrong:</b> the bob passes \(B\) twice per period, so the tension peaks twice. Taking the \(0.3\pi\ \mathrm{s}\) between peaks as \(T\) gives exactly the wrong length in A.</p></div><div class="card" style="padding:18px 26px" data-build-in="fade 3"><p style="font-size:26px"><b class="blue">Answer: B</b></p><p style="font-size:26px">A <b style="color:#B7354A">✗</b> \(T=0.6\pi\ \mathrm{s}\), so \(l=\dfrac{gT^2}{4\pi^2}=0.9\ \mathrm{m}\)</p><p style="font-size:26px">B <b style="color:#247149">✓</b> At \(A\): \(F_{\min}=mg\cos\theta\). At \(B\): \(F_{\max}-mg=m\dfrac{v^2}{l}\). With \(mgl(1-\cos\theta)=\frac12mv^2\), this gives \(F_{\max}+2F_{\min}=3mg\):</p><p style="font-size:26px">\(m=\dfrac{5.04+2\times4.98}{3\times10}\ \mathrm{kg}=0.5\ \mathrm{kg}\)</p><p style="font-size:26px">C <b style="color:#B7354A">✗</b> At rest for an instant, but accelerating at \(g\sin\theta\). &nbsp; D <b style="color:#B7354A">✗</b> The bob accelerates upwards at \(B\), so \(F&gt;mg\).</p></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">11 / 13</p>
+<aside>The vertical axis does not start at zero, so the small change in tension can be seen.</aside>
+</section>
+<section id="mistake-6">
+<div class="head"><p class="eyebrow">Mistake 6</p><h2>On a slope, replace \(g\) by \(g\sin\alpha\)</h2></div>
+<div class="row" style="align-items:flex-start;gap:36px"><div class="col" style="flex:0 0 780px;gap:18px"><p>A pendulum of length \(l\) is fixed at the top of a smooth slope of angle \(\alpha\) and makes small swings on the slope. The bob has speed \(v\) as it passes its lowest position. Which statement is correct?</p><div class="opts"><p><b>A</b>Its period is \(2\pi\sqrt{\dfrac{l}{g}}\)</p><p><b>B</b>The restoring force at the lowest position is \(m\dfrac{v^2}{l}\)</p><p><b>C</b>The tension is different each time the bob passes the lowest position</p><p><b>D</b>If the bob is positively charged and a uniform electric field points down the slope, the period becomes shorter</p></div></div>
+<div class="col" style="gap:16px"><div class="card fig" style="padding:12px" data-build-in="fade 1"><canvas data-anim="slope" width="800" height="230" data-still="0.2" role="img" aria-label="The same pendulum swings upright and on a 30 degree slope; the one on the slope is slower"></canvas></div><div class="card warn" style="padding:16px 26px" data-build-in="fade 2"><p style="font-size:26px"><b style="color:#B4521C">What goes wrong:</b> keeping \(g\) unchanged, or calling the centripetal force a restoring force. First find the effective gravity <b>in the plane of the swing</b>.</p></div><div class="card" style="padding:18px 26px" data-build-in="fade 3"><p style="font-size:26px"><b class="blue">Answer: D</b></p><p style="font-size:26px">A <b style="color:#B7354A">✗</b> Along the slope the weight has the component \(mg\sin\alpha\), so \(T=2\pi\sqrt{\dfrac{l}{g\sin\alpha}}\)</p><p style="font-size:26px">B <b style="color:#B7354A">✗</b> The restoring force is zero there; \(m\dfrac{v^2}{l}\) is the centripetal force.</p><p style="font-size:26px">C <b style="color:#B7354A">✗</b> \(F_T-mg\sin\alpha=m\dfrac{v^2}{l}\), and the speed is the same each time.</p><p style="font-size:26px">D <b style="color:#247149">✓</b> \(g_{\mathrm{eff}}=g\sin\alpha+\dfrac{qE}{m}\) is larger, so \(T\) is shorter.</p></div></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">12 / 13</p>
+<aside>The slope in the animation is at 30°, so the period is longer by a factor of √2.</aside>
+</section>
+<section id="summary">
+<div class="head"><p class="eyebrow">Summary</p><h2>Six mistakes, one line each</h2></div><div class="col" style="gap:18px;justify-content:center"><div class="card line" style="padding:18px 30px"><p class="num" style="width:44px">1</p><p style="font-size:32px">Find the quarter of the period first, then work out direction, speed and force.</p></div><div class="card line" style="padding:18px 30px"><p class="num" style="width:44px">2</p><p style="font-size:32px">At the lowest point the restoring force is zero. The resultant force is not: it points to the pivot.</p></div><div class="card line" style="padding:18px 30px"><p class="num" style="width:44px">3</p><p style="font-size:32px">The pivot is the point that stays still during the swing. Measure the length from there to the centre of the bob.</p></div><div class="card line" style="padding:18px 30px"><p class="num" style="width:44px">4</p><p style="font-size:32px">Different lengths on the two sides: add the two half periods. The number of half swings is one less than the number of passes.</p></div><div class="card line" style="padding:18px 30px"><p class="num" style="width:44px">5</p><p style="font-size:32px">Tension, speed and kinetic energy all repeat every \(T/2\).</p></div><div class="card line" style="padding:18px 30px"><p class="num" style="width:44px">6</p><p style="font-size:32px">In a new setting, change \(g\) first: \(g\sin\alpha\) on a slope, \(g\pm a\) in a lift.</p></div></div>
+<p class="foot">The Simple Pendulum</p><p class="pageno">13 / 13</p>
+<aside>Ask students to say each line in their own words before moving on.</aside>
+</section>
+    </div></div>
+    <div class="notes" id="notes" aria-live="polite"></div>
+  </div>
+  <nav class="nav">
+    <button class="btn" id="prevBtn" type="button">← Prev</button>
+    <span class="count" id="count">1 / 13</span>
+    <button class="btn" id="nextBtn" type="button">Next →</button>
+  </nav>
+</div>
+<script src="../olympiad-assets/deck.js"></script>
+<script src="anim.js"></script>
+<script src="../lesson-assets/anim.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>
