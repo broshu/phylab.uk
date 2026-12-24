@@ -39,6 +39,7 @@ export class Sound {
     const m = w.items.find(o => o.k === 'mag'), vy = m.held ? p.vy : m.vy, inp = w.room >= 3 && Math.abs((m.held ? p.x : m.x) - K.PIPE.cx) < 1.2 && Math.abs((m.held ? p.z : m.z) - K.PIPE.cz) < 1.2 && p.y < K.PIPE.top && p.y > K.PIPE.bot + .1; this.set('pipe', inp ? .16 * clamp(-vy / 2.8) : 0, 98 + 30 * clamp(-vy / 4) + 5 * Math.sin(T * 5)); this.set('zap', near * .035 * clamp(w.emf), 100, .02);
     // 脚步：每迈一步响一声，声音看脚下是什么
     const step = Math.floor(p.walk * 4.5 / Math.PI); if (step !== this.foot) { this.foot = step; if (p.ground && Math.hypot(p.vx, p.vz) > 1) this.stepSnd(p); else if (p.sub > .3) this.noise(500, 900, .22, .05, 1.2); }
+    if (p.rub > 1.5 && (this.cr = (this.cr || 0) - dt) < 0) { this.cr = .03 + Math.random() * .09; this.noise(5200 + Math.random() * 3000, 3000, .018, .05 + .05 * p.q, 1.4); } if (p.q > .3 && Math.random() < dt * 2.5 * p.q) this.noise(6500, 3500, .015, .035, 1.6);
     // 白天有鸟，入夜有虫
     if ((this.bird -= dt) < 0) { const day = sky < .8; this.bird = day ? 2.5 + Math.random() * 6 : 1.2 + Math.random() * 2.4; if (day) this.chirp(); else if (p.y < 52 || w.won) this.cricket(); }
   }
@@ -64,6 +65,8 @@ export class Sound {
     else if (n === 'clunk') { this.metal(140, .9, .15); this.metal(97, 1.1, .12, .02); this.tone(75, 34, .4, .34); }
     else if (n === 'click') { this.noise(3600, 2000, .03, .30, 1.5); this.metal(720, .5, .10, .02); this.chime([5, 7, 9], .09, .09, 1.4); }
     else if (n === 'bump') { this.tone(90, 36, .3, .36); this.metal(150, .5, .09); }
+    else if (n === 'zap') { const v = clamp(.4 + e.q * .6); this.noise(7000, 2400, .10, .55 * v, .6, 'bandpass', 0, .5); this.noise(3800, 900, .22, .28 * v, .8, 'bandpass', .015, .5); this.tone(1900, 160, .09, .22 * v, 'sawtooth', 0, .3); }
+    else if (n === 'full') this.chime([4, 7], .06, .06, .8);
     else if (n === 'boing') { this.tone(110, 560, .42, .30, 'triangle', 0, .5); this.tone(220, 900, .30, .10, 'sine', .03, .5); }
     else if (n === 'room') { if (e.r) this.chime([0, 3, 5, 8], .11, .075, 2); }
     else if (n === 'win') { this.chime([0, 2, 4, 5, 7, 9, 10], .07, .11, 2.6); this.noise(400, 7000, 1.1, .16, .7, 'bandpass', 0, 1); }

@@ -7,7 +7,7 @@ const inPipe = (x, z) => x > K.PIPE.x0 && x < K.PIPE.x1 && z > K.PIPE.z0 && z < 
 const hit = (b, s) => b.x + b.w > s.x0 && b.x - b.w < s.x1 && b.z + b.w > s.z0 && b.z - b.w < s.z1 && b.y + b.h > s.y0 && b.y < s.y1;
 
 export function create(room = 0) {
-  const w = { t: 0, ev: [], room, p: null, items: [], L: K.POOLS.map(p => p.y), mov: {}, plate: 0, door: 0, cart: { z: K.CART.near, v: 0 }, lev: [false, false], emf: 0, phi: 0, cool: 0, power: 0, lift: { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }, gauge: 0, hatch: 0, open: false, won: false, wonT: 0, fade: 0, near: null };
+  const w = { t: 0, ev: [], room, p: null, items: [], L: K.POOLS.map(p => p.y), mov: {}, plate: 0, door: 0, cart: { z: K.CART.near, v: 0 }, lev: [false, false], emf: 0, phi: 0, cool: 0, power: 0, lift: { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }, gauge: 0, hatch: 0, open: false, sign: 1, won: false, wonT: 0, fade: 0, near: null };
   const M = w.mov, mk = (n, boxes) => M[n] = { n, boxes: boxes.map(b => ({ ...b, mov: n })), dx: 0, dy: 0, dz: 0 };
   const B = K.BARGE; K.BARGES.forEach((q, i) => mk('barge' + i, [{ ...q, y0: 0, y1: B.deck, m: 'none' }, { ...q, x1: q.x0 + .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, x0: q.x1 - .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, z1: q.z0 + .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, z0: q.z1 - .12, y0: 0, y1: B.h, m: 'none', climb: 1 }]));
   mk('raft', [{ ...K.RAFT0, y0: 0, y1: K.RAFT.h, m: 'none', climb: 1 }]); mk('door', [{ ...K.DOOR0, y0: 0, y1: K.DOOR0.h, m: 'none' }]);
@@ -19,18 +19,20 @@ export function create(room = 0) {
 }
 // 从某一段开始，或者重来这一段
 export function enter(w, room, all) {
-  const R = K.ROOMS[room]; w.room = room; w.near = null; if (all) { w.door = room > 0 ? 1 : 0; w.lev = [room > 5, room > 5]; w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.won = false; w.wonT = 0; w.gauge = 0; }
-  if (all || !w.items.length) w.items = K.START.iron.map(([x, y, z, r], i) => ({ id: i, k: 'iron', x, y, z, vx: 0, vy: 0, vz: 0, w: K.IRON.s, h: K.IRON.h, room: r, home: [x, y, z] })).concat([{ id: 99, k: 'mag', x: K.START.mag[0], y: K.START.mag[1], z: K.START.mag[2], vx: 0, vy: 0, vz: 0, w: K.MAG.s, h: K.MAG.h, room: 3, home: [...K.START.mag] }]);
-  if (!all) { if (room === 5) w.lev = [false, false]; if (room >= 5) { w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.gauge = 0; } }
+  const R = K.ROOMS[room]; w.room = room; w.near = null; if (all) { w.door = room > 0 ? 1 : 0; w.lev = [room > 5, room > 5]; w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.won = false; w.wonT = 0; w.gauge = 0; w.sign = 1; }
+  if (all || !w.items.length) w.items = K.START.iron.map(([x, y, z, r], i) => ({ id: i, k: 'iron', x, y, z, vx: 0, vy: 0, vz: 0, w: K.IRON.s, h: K.IRON.h, room: r, home: [x, y, z] })).concat([{ id: 99, k: 'mag', x: K.START.mag[0], y: K.START.mag[1], z: K.START.mag[2], vx: 0, vy: 0, vz: 0, w: K.MAG.s, h: K.MAG.h, room: 3, home: [...K.START.mag] }], K.START.wood.map(([x, y, z], i) => ({ id: 20 + i, k: 'wood', x, y, z, vx: 0, vy: 0, vz: 0, w: K.WOOD.s, h: K.WOOD.h, room: 7, home: [x, y, z] })));
+  if (!all && room === 7) w.sign = 1; if (room === 7) { w.lift = { y: K.LIFT.top, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = true; w.hatch = 1; w.lev = [true, true]; }
+  if (!all) { if (room === 5) w.lev = [false, false]; if (room === 5 || room === 6) { w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.gauge = 0; } }
   for (const o of w.items) if (o.room === room || all) { [o.x, o.y, o.z] = o.home; o.vx = o.vy = o.vz = 0; o.held = false; o.ground = null; }
   if (room <= 3) w.cart = { z: K.CART.near, v: 0 }; if (room === 4 && all) w.cart = { z: K.CART.far, v: 0 };
-  const mag = w.items.find(o => o.k === 'mag'); w.p = { x: R.at[0], y: R.at[1], z: R.at[2], vx: 0, vy: 0, vz: 0, w: PW, h: PH, dir: 0, ground: null, air: 0, jb: 9, sub: 0, hold: null, safe: [...R.at], walk: 0 };
-  if (R.hold) { mag.held = true; mag.vx = mag.vy = mag.vz = 0; w.p.hold = mag; } else if (room === 6) { mag.held = false; mag.x = -1; mag.y = K.PIPE.bot + .4; mag.z = -90.4; }
+  const mag = w.items.find(o => o.k === 'mag'); w.p = { x: R.at[0], y: R.at[1], z: R.at[2], vx: 0, vy: 0, vz: 0, w: PW, h: PH, dir: 0, ground: null, air: 0, jb: 9, sub: 0, hold: null, safe: [...R.at], walk: 0, q: 0 };
+  if (R.hold) { mag.held = true; mag.vx = mag.vy = mag.vz = 0; w.p.hold = mag; } else if (room >= 6) { mag.held = false; mag.x = -1; mag.y = K.PIPE.bot + .4; mag.z = -90.4; }
   // 水和船先静下来
   if (all || room === 1 || room === 2) { for (const o of w.items) if (o.room === 2 && !o.held && room <= 2) { o.y = 90; o.set = true; } settle(w); for (const o of w.items) if (o.set) { o.set = false; o.y = w.fl.barge1.y + K.BARGE.deck; } }
   place(w, true);
 }
-const load = (w, n) => { let m = 0; for (const o of w.items) if (!o.held && onTop(w, o, n)) m += o.k === 'iron' ? K.IRON.m : K.MAG.m; const p = w.p; if (p && onTop(w, p, n)) m += .08 + (p.hold ? p.hold.k === 'iron' ? K.IRON.m : K.MAG.m : 0); return m; };
+const load = (w, n) => { let m = 0; for (const o of w.items) if (!o.held && onTop(w, o, n)) m += MASS[o.k]; const p = w.p; if (p && onTop(w, p, n)) m += .08 + (p.hold ? MASS[p.hold.k] : 0); return m; };
+const MASS = { iron: K.IRON.m, mag: K.MAG.m, wood: K.WOOD.m };
 const onTop = (w, b, n) => { if (b.set && n === 'barge1') return true; let g = b.ground, k = 0; while (g && k++ < 6) { if (g.mov === n) return true; g = g.item ? g.item.ground : null; } return false; };
 function water(w, dt) { // 水位：排开多少水，就升多少
   const V = [0, 0], F = w.fl, B = K.BARGE, R = K.RAFT;
@@ -71,7 +73,7 @@ const emit = (w, t, o = {}) => w.ev.push({ t, ...o });
 // 面前能做什么：搬、放、拉
 export function look(w) {
   const p = w.p, fx = -Math.sin(p.dir), fz = -Math.cos(p.dir); let best = null, bd = 9;
-  const lv = K.LEVERS.map((l, i) => ({ t: 'lever', i, x: l.x, y: l.y, z: l.z })).concat([{ t: 'down', x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { t: 'light', x: K.CRYSTAL.x, y: K.CRYSTAL.y, z: K.CRYSTAL.z }]);
+  const lv = K.LEVERS.map((l, i) => ({ t: 'lever', i, x: l.x, y: l.y, z: l.z })).concat([{ t: 'down', x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { t: 'light', x: K.CRYSTAL.x, y: K.CRYSTAL.y, z: K.CRYSTAL.z }, { t: 'sign', x: K.SIGN.x, y: K.SIGN.y, z: K.SIGN.z }]);
   for (const l of lv) { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz); if (d < (l.t === 'light' ? 1.7 : 1.45) && Math.abs(l.y - p.y) < 1.2 && (l.t === 'down' || dx * fx + dz * fz > -.2 * d) && d < bd && !(l.t === 'light' && w.won) && !(l.t === 'down' && w.lift.y < K.LIFT.bot + .3)) { bd = d; best = l; } }
   if (best) return best; if (p.hold) return { t: 'drop' };
   for (const o of w.items) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(Math.max(0, Math.abs(dx) - o.w), Math.max(0, Math.abs(dz) - o.w)), dd = Math.hypot(dx, dz), i = poolOf(o.x, o.z), wet = i >= 0 && o.y < w.L[i]; if (d > REACH - .3 || o.y > p.y + 1.7 || o.y < p.y - (wet ? 5.2 : 1.1)) continue; const s = dd - (dx * fx + dz * fz) / Math.max(dd, .01) * .8 - (o.y - p.y) * .15; if (dx * fx + dz * fz > -.35 * dd && s < bd) { bd = s; best = { t: 'lift', o, x: o.x, y: o.y, z: o.z }; } }
@@ -79,10 +81,12 @@ export function look(w) {
 }
 // 放下的位置：面前一步，从胸口高度往下找第一个空位
 export function spot(w, S) { const p = w.p, o = p.hold; if (!o) return null; const fx = -Math.sin(p.dir), fz = -Math.cos(p.dir), d = PW + o.w + .25; for (const k of [1, 1.12, .86]) for (const y of [.95, .6, .3, .05]) { const b = { x: p.x + fx * d * k, y: p.y + y, z: p.z + fz * d * k, w: o.w - .01, h: o.h }; if (free(w, b, S, o) && !(Math.abs(b.x - p.x) < b.w + PW && Math.abs(b.z - p.z) < b.w + PW)) return b; } return null; }
+const zap = w => { const p = w.p; if (p.q > .12) emit(w, 'zap', { q: p.q }); p.q = 0; };
 function act(w, S) {
   const p = w.p, a = look(w); if (!a) return emit(w, 'nope');
   if (a.t === 'lever') { w.lev[a.i] = !w.lev[a.i]; return emit(w, 'lever', { i: a.i }); }
   if (a.t === 'down') { const l = w.lift; if (l.mode === 'lower') { l.mode = 'brake'; l.t = 0; } else if (l.mode === 'idle') { l.mode = 'lower'; l.t = 0; } return emit(w, 'lever', { i: 2 }); }
+  if (a.t === 'sign') { zap(w); w.sign = -w.sign; return emit(w, 'lever', { i: 3 }); }
   if (a.t === 'light') { w.won = true; w.wonT = 0; return emit(w, 'win'); }
   if (a.t === 'drop') { const s = spot(w, S), o = p.hold; if (!s) return emit(w, 'nope'); Object.assign(o, { x: s.x, y: s.y, z: s.z, vx: p.vx * .3, vy: 0, vz: p.vz * .3, held: false, ground: null }); p.hold = null; return emit(w, 'drop', { o }); }
   a.o.held = true; a.o.ground = null; p.hold = a.o; emit(w, 'lift', { o: a.o });
@@ -105,7 +109,7 @@ export function step(w, inp, dt = DT) {
     const l = w.lift, E = K.LIFT, occ = onTop(w, p, 'lift'), max = w.open ? E.top : E.hatch - 2.2, v0 = l.v; l.t += dt;
     if (l.mode === 'pulse') { if (l.t < (occ ? .3 : .11)) l.v = Math.min(4.8, Math.max(0, l.v) + 16 * dt); else l.v = Math.max(0, l.v - 9.6 * dt); if (l.t > .11 && l.v <= 0) l.mode = 'idle'; if (l.y >= max - EPS) { if (l.v > .5 && !w.stuck) { emit(w, 'clunk'); w.stuck = true; } l.v = 0; l.mode = 'idle'; } }
     else if (l.mode === 'lower') l.v = Math.max(-2.6, l.v - 7 * dt); else if (l.mode === 'brake') { l.v = Math.min(0, l.v + 17 * dt); if (l.v >= 0) l.mode = 'idle'; }
-    else { l.idle = occ ? 0 : l.idle + dt; l.v = !occ && l.idle > .5 && l.y > E.bot && l.y < E.top - .1 ? Math.max(-1.8, l.v - 4 * dt) : occ ? 0 : Math.min(0, l.v); }
+    else { l.idle = occ ? 0 : l.idle + dt; l.v = !occ && l.idle > .5 && l.y > E.bot && (l.y < E.top - .1 || p.y < l.y - 4) ? Math.max(-1.8, l.v - 4 * dt) : occ ? 0 : Math.min(0, l.v); }
     if (l.y + l.v * dt <= E.bot) { l.v = l.y > E.bot + .001 && l.v < -1.2 ? Math.min(0, l.v + 17 * dt) : 0; if (!l.v) { if (l.mode !== 'pulse') l.mode = 'idle'; } l.y = Math.max(E.bot, l.y); }
     // 快到底时提前刹车，刹车时人会变重
     if ((l.mode === 'lower' || l.mode === 'idle') && l.v < -.6 && l.y - E.bot < l.v * l.v / 34 + .02) l.v = Math.min(-.5, l.v + 17 * dt + 7 * dt * (l.mode === 'lower'));
@@ -123,7 +127,7 @@ export function step(w, inp, dt = DT) {
   // —— 小人 ——
   if (inp.act) act(w, S), S = solids(w);
   const hk = p.hold ? p.hold.k : '', pi = poolOf(p.x, p.z); p.sub = pi >= 0 ? clamp((w.L[pi] - p.y) / PH, 0, 1) : 0; const wet = p.sub > .3, heavy = hk === 'iron';
-  const sp = wet ? heavy ? 1.9 : 3.1 : heavy ? 3.5 : hk ? 4.6 : 5, ml = Math.hypot(inp.mx || 0, inp.mz || 0), mx = ml > 1 ? inp.mx / ml : inp.mx || 0, mz = ml > 1 ? inp.mz / ml : inp.mz || 0, bv = beltUnder(w, p) || [0, 0], acc = (p.ground ? 38 : wet ? 14 : 17) * dt;
+  const sp = (wet ? heavy ? 1.9 : 3.1 : heavy ? 3.5 : hk ? 4.6 : 5) * (p.lift < 0 ? 1 - .72 * p.q : 1), ml = Math.hypot(inp.mx || 0, inp.mz || 0), mx = ml > 1 ? inp.mx / ml : inp.mx || 0, mz = ml > 1 ? inp.mz / ml : inp.mz || 0, bv = beltUnder(w, p) || [0, 0], acc = (p.ground ? 38 : wet ? 14 : 17) * dt;
   p.vx = ap(p.vx, mx * sp + bv[0], acc); p.vz = ap(p.vz, mz * sp + bv[1], acc); if (ml > .1) { const to = Math.atan2(-mx, -mz); let d = to - p.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); p.dir += d * (1 - Math.exp(-dt * 14)); }
   p.air = p.ground ? 0 : p.air + dt; p.jb = inp.jump ? 0 : p.jb + dt;
   if (p.jb < .13 && (p.air < .1 || wet)) {
@@ -135,23 +139,29 @@ export function step(w, inp, dt = DT) {
   p.boost = Math.max(0, (p.boost || 0) - dt); const pipe = inPipe(p.x, p.z) && p.y < K.PIPE.top - .4 && p.y > K.PIPE.bot - .1;
   if (wet && !(p.boost > 0 && p.vy > 0)) { p.vy += (heavy ? -G * .45 : G * (p.sub * PH / SUB - 1)) * dt; p.vy *= Math.exp(-dt * (heavy ? 4 : 5)); } else p.vy -= G * dt;
   if (pipe && hk === 'mag' && p.vy < -1) p.vy += -p.vy * G / 2.8 * dt;         // 铜管里的磁铁：涡流把它拖住
+  { // 电荷板：同性往上推，离板越近推得越狠；异性往下吸
+    const D = K.PAD, h = p.y - D.y; p.lift = 0; if (p.q > .05 && Math.hypot(p.x - D.x, p.z - D.z) < D.r + .2 && h > -.2 && h < 12) {
+      if (w.sign < 0) { p.lift = 1; const a = Math.min(2.1, p.q * (7.3 / (h + 1.6)) ** 2); p.vy += G * a * dt; p.vy *= Math.exp(-dt * 2.1); if (p.ground && a > 1) { p.ground = null; p.y += .02; } } else if (h < 2.6) { p.lift = -1; p.vy -= G * 2 * p.q * dt; }
+    }
+  }
   p.vy = Math.max(p.vy, -34); const air = !p.ground, vy = p.vy; p.landV = 0; move(w, p, S, dt, p);
   if (pi >= 0 && !heavy && !p.ground && p.y < w.L[pi] - SUB - .04 && poolOf(p.x, p.z) === pi) { const y = p.y; p.y = w.L[pi] - SUB - .04; if (free(w, p, S, p)) { if (vy < 0) p.vy = 0; } else p.y = y; }      // 不抱重物就沉不下去
   if (p.ground && p.ground.m === 'tramp' && vy < -7) { p.vy = 31.3; p.ground = null; p.air = 1; emit(w, 'boing'); } else if (p.ground && air && vy < -2) emit(w, 'land', { v: -vy });
   if (wet !== !!p.was) { p.was = wet; if (wet) emit(w, 'splash', { v: -vy }); }
   p.walk += Math.hypot(p.vx - bv[0], p.vz - bv[1]) * dt; p.pipe = pipe;
+  { const g = p.ground, r = K.RUG; p.rub = 0; if (g && g.gnd) zap(w); else if (g && !g.item && Math.abs(p.y - r.y) < .05 && inR([r.x0, r.x1, r.z0, r.z1], p.x, p.z)) { p.rub = Math.hypot(p.vx, p.vz); const q = p.q; p.q = Math.min(1, p.q + p.rub * dt / 11); if (p.q >= 1 && q < 1) emit(w, 'full'); } if (p.sub > .3) p.q = 0; }
   // —— 东西 ——
   for (const o of w.items) {
     if (o.held) { o.x = p.x; o.y = p.y + .6; o.z = p.z; continue; } const i = poolOf(o.x, o.z), deep = i >= 0 && o.y + o.h * .5 < w.L[i]; const v = beltUnder(w, o) || [0, 0], f = (o.ground ? 14 : .4) * dt; o.vx = ap(o.vx, v[0], f); o.vz = ap(o.vz, v[1], f);
     const g = o.ground; if (g && g.x0 !== undefined && g.belt === undefined) { const ex = o.x < g.x0 ? -1 : o.x > g.x1 ? 1 : 0, ez = o.z < g.z0 ? -1 : o.z > g.z1 ? 1 : 0; if (ex) o.vx = ex * 1.3; if (ez) o.vz = ez * 1.3; }
     o.vy -= G * (deep ? .8 : 1) * dt; if (deep) { o.vy *= Math.exp(-dt * 4.5); if (!o.wet) emit(w, 'splash', { o, v: 6 }); } o.wet = deep; if (o.k === 'mag' && inPipe(o.x, o.z) && o.y < K.PIPE.top - .4 && o.vy < 0) o.vy += -o.vy * G / 2.8 * dt;
     const a = !o.ground, vy = o.vy; move(w, o, S, dt, o); if (o.ground && a && vy < -1.5) emit(w, 'thud', { o, v: -vy }); if (o.box) Object.assign(o.box, { x0: o.x - o.w, x1: o.x + o.w, y0: o.y, y1: o.y + o.h, z0: o.z - o.w, z1: o.z + o.w });
-    const lim = o.room < 3 ? 50 : w.room < 5 && !inPipe(o.x, o.z) ? 50 : 30; if (o.y < lim) { [o.x, o.y, o.z] = o.k === 'mag' && w.room >= 5 ? [2, 37.6, -78.6] : o.room === 2 ? [1.5, w.fl.barge1.y + 2.6, -41] : o.home; o.vx = o.vy = o.vz = 0; }
+    const lim = o.room === 7 ? 44 : o.room < 3 ? 50 : w.room < 5 && !inPipe(o.x, o.z) ? 50 : 30; if (o.y < lim) { [o.x, o.y, o.z] = o.k === 'mag' && w.room >= 5 ? [2, 37.6, -78.6] : o.room === 2 ? [1.5, w.fl.barge1.y + 2.6, -41] : o.home; o.vx = o.vy = o.vz = 0; }
   }
   // —— 走到哪一段了；掉下去就回到刚才站稳的地方 ——
-  const r = w.room, Z = p.z; if (r === 0 && Z < -23.6) w.room = 1; if (r === 1 && Z < -35.9 && p.x > .2) w.room = 2; if (r === 2 && Z < -49.6) w.room = 3; if (r === 3 && Z < -70.2 && p.y > 57) w.room = 4; if (r === 4 && p.y < 40 && Z < -77.1) w.room = 5; if (r === 5 && onTop(w, p, 'lift') && w.lift.y > K.LIFT.bot + .5) w.room = 6; if (w.room !== r) emit(w, 'room', { r: w.room });
-  const bad = w.room >= 5 ? p.y < 34 : pi < 0 && !pipe && !(w.room === 4 && p.y < 40) && p.y < (w.room === 0 ? 57 : w.room < 3 ? 56.5 : 55.5);
-  if (bad) { [p.x, p.y, p.z] = p.safe; p.vx = p.vy = p.vz = 0; p.ground = null; emit(w, 'fall'); }
-  else if (p.ground && !p.ground.mov && !p.ground.item && p.ground.belt === undefined && p.ground.m !== 'tramp') { p.st = (p.st || 0) + dt; if (p.st > .35) { p.st = 0; const g = p.ground, ok = g.r ? K.onIsle(g, p.x * 1, p.z) && Math.hypot(p.x - g.x, p.z - g.z) < K.rimOf(g, Math.atan2(p.z - g.z, p.x - g.x)) - 1 : p.x > g.x0 + .5 && p.x < g.x1 - .5 && p.z > g.z0 + .5 && p.z < g.z1 - .5; if (ok) p.safe = [p.x, p.y, p.z]; } }
+  const r = w.room, Z = p.z; if (r === 0 && Z < -23.6) w.room = 1; if (r === 1 && Z < -35.9 && p.x > .2) w.room = 2; if (r === 2 && Z < -49.6) w.room = 3; if (r === 3 && Z < -70.2 && p.y > 57) w.room = 4; if (r === 4 && p.y < 40 && Z < -77.1) w.room = 5; if (r === 5 && onTop(w, p, 'lift') && w.lift.y > K.LIFT.bot + .5) w.room = 6; if (r === 6 && Z < -90.4 && p.y > 46.8) w.room = 7; if (r === 7 && w.lift.y < 45 && onTop(w, p, 'lift')) w.room = 6; if (w.room !== r) emit(w, 'room', { r: w.room });
+  const bad = w.room === 7 ? p.y < 43.5 : w.room >= 5 ? p.y < 34 : pi < 0 && !pipe && !(w.room === 4 && p.y < 40) && p.y < (w.room === 0 ? 57 : w.room < 3 ? 56.5 : 55.5);
+  if (bad) { [p.x, p.y, p.z] = p.safe; p.vx = p.vy = p.vz = 0; p.ground = null; p.q = 0; emit(w, 'fall'); }
+  else if (p.ground && !p.ground.mov && !p.ground.item && p.ground.belt === undefined && p.ground.m !== 'tramp' && !p.ground.gnd) { p.st = (p.st || 0) + dt; if (p.st > .35) { p.st = 0; const g = p.ground, ok = g.r ? K.onIsle(g, p.x * 1, p.z) && Math.hypot(p.x - g.x, p.z - g.z) < K.rimOf(g, Math.atan2(p.z - g.z, p.x - g.x)) - 1 : p.x > g.x0 + .5 && p.x < g.x1 - .5 && p.z > g.z0 + .5 && p.z < g.z1 - .5; if (ok) p.safe = [p.x, p.y, p.z]; } }
   w.near = look(w);
 }
