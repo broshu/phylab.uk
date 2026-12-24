@@ -32,7 +32,7 @@ export class Sound {
   // —— 每一帧：天色、脚步、环境声 ——
   update(dt, w, state) {
     if (!this.ctx || this.ctx.state !== 'running') return; const p = w.p, sky = w.sky || 0, play = state === 'play' || state === 'end'; if (w.won) { if (!this.won && this.buf.win) { this.won = true; this.play('win', .6); } else if (this.won && w.wonT > 43) this.play('night', 3); } else this.play(!this.buf.dusk || sky < .62 ? 'day' : !this.buf.night || sky < 1.24 ? 'dusk' : 'night', 3);
-    const T = this.st += dt, gust = .5 + .5 * Math.sin(T * .31) * Math.sin(T * .17 + 1); this.set('wind', .035 + .05 * gust + (p.pipe ? .10 * clamp(-p.vy / 20) : 0) + (!p.ground && p.vy < -9 ? .12 : 0), 300 + 260 * gust + clamp(-p.vy, 0, 25) * 22, .25); if (!play) { for (const k of ['water', 'roll', 'door', 'belt', 'motor', 'pipe', 'zap']) this.set(k, 0); return; }
+    const T = this.st += dt, gust = .5 + .5 * Math.sin(T * .31) * Math.sin(T * .17 + 1); this.set('wind', .035 + .05 * gust + (p.pipe ? .10 * clamp(-p.vy / 20) : 0) + (!p.ground && p.vy < -9 ? .12 : 0) + (w.bal && !w.bal.land && w.room === 8 ? .05 : 0), 300 + 260 * gust + clamp(-p.vy, 0, 25) * 22, .25); if (!play) { for (const k of ['water', 'roll', 'door', 'belt', 'motor', 'pipe', 'zap']) this.set(k, 0); return; }
     const pool = K.POOLS.reduce((m, q) => Math.min(m, ...q.rects.map(r => Math.hypot(Math.max(0, r[0] - p.x, p.x - r[1]), Math.max(0, r[2] - p.z, p.z - r[3])))), 99); const dL = Math.abs(w.L[0] - (this.L0 ?? w.L[0])) + Math.abs(w.L[1] - (this.L1 ?? w.L[1])); this.L0 = w.L[0]; this.L1 = w.L[1]; this.set('water', .045 * sm(9, 1, pool) * (.6 + .4 * Math.sin(T * 2.1) * Math.sin(T * .83)) + clamp(dL / dt * .25, 0, .12) * sm(12, 2, pool), 760 + 260 * Math.sin(T * 1.3), .12);
     this.set('roll', clamp(Math.abs(w.cart.v) * .07, 0, .32), 180 + Math.abs(w.cart.v) * 70); const dv = Math.abs(w.door - (this.dr ?? w.door)) / dt; this.dr = w.door; this.set('door', dv > .1 ? .55 : 0, 150);
     const bd = Math.hypot(Math.max(0, -2.9 - p.x, p.x - 3.9), Math.max(0, -91.4 - p.z, p.z + 84.6)), near = w.room >= 5 && p.y < 60 ? sm(14, 1, Math.hypot(bd, p.y - 37.4)) : 0; this.set('belt', .06 * near, 230 + 30 * Math.sin(T * 9)); this.set('motor', clamp(Math.abs(w.lift.v) * .05, 0, .13) * (w.room >= 5 ? 1 : 0), 62 + Math.abs(w.lift.v) * 16);
@@ -66,6 +66,9 @@ export class Sound {
     else if (n === 'click') { this.noise(3600, 2000, .03, .30, 1.5); this.metal(720, .5, .10, .02); this.chime([5, 7, 9], .09, .09, 1.4); }
     else if (n === 'bump') { this.tone(90, 36, .3, .36); this.metal(150, .5, .09); }
     else if (n === 'zap') { const v = clamp(.4 + e.q * .6); this.noise(7000, 2400, .10, .55 * v, .6, 'bandpass', 0, .5); this.noise(3800, 900, .22, .28 * v, .8, 'bandpass', .015, .5); this.tone(1900, 160, .09, .22 * v, 'sawtooth', 0, .3); }
+    else if (n === 'burn') { this.noise(620, 340, 1.7, .55, .6, 'lowpass', 0, .4); this.noise(1900, 900, 1.5, .16, .7, 'bandpass', .02, .4); }
+    else if (n === 'vent') { this.noise(4200, 1700, 1.4, .20, .7, 'bandpass', 0, .5); }
+    else if (n === 'touch') { this.tone(120, 46, .25, .4); this.noise(700, 200, .22, .3, .8, 'lowpass'); }
     else if (n === 'full') this.chime([4, 7], .06, .06, .8);
     else if (n === 'boing') { this.tone(110, 560, .42, .30, 'triangle', 0, .5); this.tone(220, 900, .30, .10, 'sine', .03, .5); }
     else if (n === 'room') { if (e.r) this.chime([0, 3, 5, 8], .11, .075, 2); }

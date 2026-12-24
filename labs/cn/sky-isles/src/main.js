@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { U, makeNoise, clamp, lerp, sm, col } from './gfx.js';
 import * as K from './level.js';
-import { create, enter, step, spot, solids } from './world.js';
+import { create, enter, step, spot, solids, inBasket } from './world.js';
 import { makeSky, setSky, exposure } from './sky.js';
 import { Post } from './post.js';
 import { Land } from './isle.js';
@@ -20,7 +20,7 @@ const SH = 27, sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true;
 let sky, land, view, hero, w = create(0), skyT = 0, state = 'load', paused = false, touch = false;
 
 // 不长草的地方：[岛, x0, x1, z0, z1]
-const AV = [[0, -1.7, 1.7, -17, -12.6], [0, 4.4, 6.6, -5.1, -2.9], [0, 8.3, 10.9, -10.4, -8.4], [0, 10.6, 11.9, -7.8, -6.6], [0, -12.4, -11.2, -2.6, -1.4], [0, -11.8, -10.2, -.4, .8], [0, -9.9, -8.5, 2.8, 4.2], [1, -3, 4, -91.5, -84.5], [1, -4.4, -3.8, -87.7, -87.1], [1, 4.8, 5.4, -88.9, -88.3], [1, .3, 3.7, -77.4, -73.6], [1, 9.1, 12.9, -89.9, -86.1], [1, 7.8, 9.6, -91.5, -89.7], [1, 12.9, 14.7, -91.5, -89.7], [1, 7.8, 9.6, -100.2, -98.4], [1, 12.9, 14.7, -100.2, -98.4], [1, -10.4, -8.6, -91.8, -87.6], [1, 6.2, 8.6, -79, -77.8], [1, -2.7, -2.1, -93.5, -92.9], [2, 9.2, 13.4, -112.6, -108.5], [2, 9.5, 13.1, -118.4, -114.8], [2, 7, 15.6, -129.3, -119.7], [2, 14.1, 14.9, -115.8, -115]];
+const AV = [[0, -1.7, 1.7, -17, -12.6], [0, 4.4, 6.6, -5.1, -2.9], [0, 8.3, 10.9, -10.4, -8.4], [0, 10.6, 11.9, -7.8, -6.6], [0, -12.4, -11.2, -2.6, -1.4], [0, -11.8, -10.2, -.4, .8], [0, -9.9, -8.5, 2.8, 4.2], [1, -3, 4, -91.5, -84.5], [1, -4.4, -3.8, -87.7, -87.1], [1, 4.8, 5.4, -88.9, -88.3], [1, .3, 3.7, -77.4, -73.6], [1, 9.1, 12.9, -89.9, -86.1], [1, 7.8, 9.6, -91.5, -89.7], [1, 12.9, 14.7, -91.5, -89.7], [1, 7.8, 9.6, -100.2, -98.4], [1, 12.9, 14.7, -100.2, -98.4], [1, -10.4, -8.6, -91.8, -87.6], [1, 6.2, 8.6, -79, -77.8], [1, -2.7, -2.1, -93.5, -92.9], [2, 9.2, 13.4, -112.6, -108.5], [2, 9.5, 13.1, -118.4, -114.8], [2, 7, 15.6, -129.3, -119.7], [2, 14.1, 14.9, -115.8, -115], [2, 3, 4.2, -127.2, -126], [3, 55, 59.8, -185.8, -181], [3, 53, 54.2, -179.8, -178.6]];
 const avoid = (i, x, z, m) => AV.some(a => a[0] === i && x > a[1] - m && x < a[2] + m && z > a[3] - m && z < a[4] + m) || (i === 0 && Math.abs(x + Math.sin(z * .5) * .5) < .55 + m && z < 9.5 && z > -13 && Math.sin(z * 2.3 + x * 5) > -.55);
 export async function load(tick) {
   await makeNoise(p => tick(p * .40)); sky = makeSky(R); scene.add(sky.mesh); await tick(.46); land = new Land(scene, avoid); await tick(.64); view = new View(scene); await tick(.76); hero = new Walker(scene); await tick(.80);
@@ -31,12 +31,13 @@ const C = { yaw: 0, pitch: .4, dist: 7, zoom: 1, man: 9, zk: '', ease: 0, t: 0, 
 function zone() { // 每个地方合适的镜头：名字、俯角、距离
   const p = w.p, P = K.PIPE; if (Math.abs(p.x - P.cx) < 1.3 && Math.abs(p.z - P.cz) < 1.3 && p.y < P.top - .3 && p.y > P.bot + 1.6) return ['pipe', 79, 4.6];
   if (w.room === 0) return p.z < -11 ? ['gate', 16, 5.8] : ['isle', 17, 6.4]; if (w.room === 1) return ['dock', 37, 7.8]; if (w.room === 2) return p.z > -44.4 ? ['well', p.y < 59.5 ? 56 : 46, 7.6] : ['tun', 34, 5.8]; if (w.room === 3) return ['cart', 17, 7]; if (w.room === 4) return p.y < 41 ? ['foot', 22, 5.6] : ['pipet', 25, 6.6];
+  if (w.room === 8) return inBasket(w, p) ? ['bal', 9, 15.5] : p.z < -160 ? ['isle4', 13, 7.6] : ['top', 9, 8];
   if (w.room === 7) return p.lift > 0 || p.y > 49 && p.z > -119.5 ? ['float', 9, 8.4] : p.y > 51 ? ['top', 11, 7] : p.z < -111 ? ['isle3', 17, 7.2] : p.z < -99.4 ? ['bridge', 24, 7.4] : ['rug', 22, p.z > -93.4 ? 5 : 7.2];
   if (p.x > 8.6 && p.z < -85.8 && p.z > -90 && p.x < 13) return ['lift', 12, 7.2, 0]; if (p.y > 46) return ['top', 11, 7]; return p.z > -82 ? ['isle2', 16, 6.8] : ['belts', 32, 9.4];
 }
 const orbit = (t, yaw, pitch, d) => V(t.x + d * Math.sin(yaw) * Math.cos(pitch), t.y + d * Math.sin(pitch), t.z + d * Math.cos(yaw) * Math.cos(pitch));
 const MENU = t => ({ p: V(-2.4 + Math.sin(t * .13) * .5, 61.75 + Math.sin(t * .17) * .12, 13.9), t: V(-2.9, 61.35, -8), fov: 48 });
-const FIN = [{ p: [8.6, 53.2, -115.6], t: [11.4, 56.6, -126], f: 58 }, { p: [24, 60.5, -108], t: [10.6, 59.8, -125], f: 56 }, { p: [37, 75, -156], t: [-1, 55, -98], f: 52 }];
+const FIN = [{ p: [48.4, 55.7, -171.6], t: [57, 59.6, -183], f: 58 }, { p: [71, 64, -164], t: [56.6, 62.6, -182], f: 56 }, { p: [90, 82, -212], t: [40, 60, -140], f: 52 }];
 function cine() { // 剧情镜头：{ p 位置, t 看向, fov, w 占多少 }
   if (state === 'menu') return { ...MENU(C.t), w: 1 };
   if (state === 'end' || w.won) { const t = w.wonT, a = sm(1.1, 5.2, t), b = sm(6.5, 15, t), L = (k, i) => lerp(lerp(FIN[0][k][i], FIN[1][k][i], a), FIN[2][k][i], b), q = Math.sin(t * .05) * 5 * b; return { p: V(L('p', 0) + q, L('p', 1), L('p', 2)), t: V(L('t', 0), L('t', 1), L('t', 2)), fov: lerp(lerp(FIN[0].f, FIN[1].f, a), FIN[2].f, b), w: sm(.15, 1.7, t) }; }
@@ -51,7 +52,7 @@ function camera(dt) {
   // 走起来以后，镜头慢慢转到身后；自己转过镜头就先不管
   if (C.moving && C.man > .9 && !pipe) C.yaw += Math.sin(wrap(p.dir - C.yaw)) * 1.25 * sm(.9, 1.9, C.man) * dt;
   C.yaw = wrap(C.yaw); C.pitch = clamp(C.pitch, -.16, 1.42);
-  const H = V(p.x, hero.a.y + .98 - .15 * sm(.9, 1.4, C.pitch), p.z); if (cut) C.tg.copy(H); else { C.tg.x += (H.x - C.tg.x) * ease(dt, 15); C.tg.z += (H.z - C.tg.z) * ease(dt, 15); const dy = H.y - C.tg.y; C.tg.y += dy * ease(dt, 5 + Math.min(22, Math.abs(dy) * 7)); }
+  C.up = (C.up || 0) + ((C.zk === 'bal' ? 2.6 : 0) - (C.up || 0)) * ease(dt, 1.6); const H = V(p.x, hero.a.y + .98 - .15 * sm(.9, 1.4, C.pitch) + C.up, p.z); if (cut) C.tg.copy(H); else { C.tg.x += (H.x - C.tg.x) * ease(dt, 15); C.tg.z += (H.z - C.tg.z) * ease(dt, 15); const dy = H.y - C.tg.y; C.tg.y += dy * ease(dt, 5 + Math.min(22, Math.abs(dy) * 7)); }
   let P = orbit(C.tg, C.yaw, C.pitch, C.dist); if (pipe) { P.x = clamp(P.x, K.PIPE.cx - .95, K.PIPE.cx + .95); P.z = clamp(P.z, K.PIPE.cz - .95, K.PIPE.cz + .95); }
   for (const i of K.ISLES) { const r = Math.hypot(P.x - i.x, P.z - i.z); if (r < i.r + 2 && C.tg.y > i.y) P.y = Math.max(P.y, i.y + .42 * sm(i.r + 2, i.r - 1, r)); }      // 镜头不钻到地下
   const L = C.tg.clone(); let fov = 52; const c = cine(); if (c) { C.mix = c.w; P.lerp(c.p, c.w); L.lerp(c.t, c.w); fov = lerp(fov, c.fov, c.w); } else if (C.from) { C.from.k += dt / 2.1; const k = 1 - sm(0, 1, C.from.k), m = MENU(C.from.t); P.lerp(m.p, k); L.lerp(m.t, k); fov = lerp(fov, m.fov, k); if (C.from.k >= 1) C.from = null; }
@@ -59,10 +60,10 @@ function camera(dt) {
   cam.fov = cam.aspect < 1.5 ? fov / lerp(1, .84, clamp((1.5 - cam.aspect) * 2)) : fov; cam.position.copy(P); cam.lookAt(L); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uCam.value.copy(cam.position);
   U.uCut.value += ((pipe || c && c.w > .5 ? 0 : 1) - U.uCut.value) * (cut ? 1 : ease(dt, 7));
 }
-const SKY = [0, .08, .18, .45, .68, 1.06, 1.3, 1.5]; const skyTo = () => w.won ? 1.5 + .5 * sm(0, 5, w.wonT) : state === 'menu' ? .08 : SKY[w.room];
+const SKY = [0, .08, .18, .45, .68, 1.06, 1.3, 1.46, 1.62]; const skyTo = () => w.won ? 1.62 + .38 * sm(0, 5, w.wonT) : state === 'menu' ? .08 : SKY[w.room];
 const lx = V(), ly = V(), lz = V();
 function light() { // 影子跟着小人走；按影子贴图的格子对齐，走动时边缘不抖
-  sun.color.copy(U.uSunC.value); sun.intensity = 1.05; const c = C.tg.clone().addScaledVector(V(-Math.sin(C.yaw), 0, -Math.cos(C.yaw)), 7), d = U.uSun.value; if (state === 'menu') c.set(2, 60, -4); if (w.won && w.wonT > 3) c.set(10, 54, -116); lz.copy(d); lx.set(0, 1, 0).cross(lz).normalize(); ly.crossVectors(lz, lx); const q = SH * 2 / sun.shadow.mapSize.x, x = Math.round(c.dot(lx) / q) * q, y = Math.round(c.dot(ly) / q) * q, z = c.dot(lz);
+  sun.color.copy(U.uSunC.value); sun.intensity = 1.05; const c = C.tg.clone().addScaledVector(V(-Math.sin(C.yaw), 0, -Math.cos(C.yaw)), 7), d = U.uSun.value; if (state === 'menu') c.set(2, 60, -4); if (w.won && w.wonT > 3) c.set(55, 58, -176); lz.copy(d); lx.set(0, 1, 0).cross(lz).normalize(); ly.crossVectors(lz, lx); const q = SH * 2 / sun.shadow.mapSize.x, x = Math.round(c.dot(lx) / q) * q, y = Math.round(c.dot(ly) / q) * q, z = c.dot(lz);
   sun.target.position.set(0, 0, 0).addScaledVector(lx, x).addScaledVector(ly, y).addScaledVector(lz, z); sun.position.copy(sun.target.position).addScaledVector(d, 130); sun.target.updateMatrixWorld();
 }
 let ld = 0, mark = null, flash = 0;
@@ -91,6 +92,9 @@ function events() {
     if (e.t === 'click') { view.cablePulse('c3'); C.shake = .3; }
     if (e.t === 'bump') { C.shake = .55; }
     if (e.t === 'zap') { B(V(p.x, p.y + .25, p.z), 30 + e.q * 40 | 0, col('#8fd0ff', 2.2), 4.5, { life: .35, size: .07, w: .5 }); B(V(p.x, p.y + .7, p.z), 16, col('#ffffff', 2), 2.5, { life: .25, size: .10, w: .4 }); C.shake = Math.max(C.shake, .25 + .35 * e.q); flash = .5 + .5 * e.q; }
+    if (e.t === 'burn') { const b = w.bal; B(V(b.x, b.y + 3.4, b.z), 26, col('#ffb15a', 1.6), 2.2, { up: 1, life: .7, size: .09, w: .3 }); }
+    if (e.t === 'vent') { const b = w.bal; B(V(b.x, b.y + 14.6, b.z), 44, col('#ffffff', .22), 3.4, { up: 1, flat: 1.4, life: 1.4, size: .9, w: 1 }); }
+    if (e.t === 'touch') { const b = w.bal; B(V(b.x, b.y + .1, b.z), 26, dust, 2.4, { up: 1, flat: 1.8, life: .8, size: .36, w: 2.4 }); C.shake = Math.max(C.shake, .3); }
     if (e.t === 'full') B(V(p.x, p.y + .9, p.z), 34, col('#7cc4ff', 1.6), 2.2, { life: .7, size: .07, w: .5 });
     if (e.t === 'win') { view.cablePulse('c4'); B(V(K.CRYSTAL.x, K.CRYSTAL.y + 1.2, K.CRYSTAL.z), 90, col('#a8ecff', 1.7), 4, { life: 1.1, size: .1 }); unlock(); setTimeout(() => { if (w.won && state === 'play') { state = 'end'; document.body.dataset.s = 'end'; focus('#again'); } }, 11500); store.set({ won: 1 }); }
     if (e.t === 'fall') { C.cut = true; C.fade = 1; C.fc = [.93, .90, .88]; }
@@ -100,8 +104,8 @@ function events() {
   }
   w.ev.length = 0;
 }
-const NUM = '一二三四五六七八'; let chT = 0; function chapter(r) { const e = $('#chap'); e.classList.remove('go'); e.innerHTML = `<b>${NUM[r]}</b><span>${K.ROOMS[r].name}</span>`; void e.offsetWidth; e.classList.add('go'); }
-const VERB = { lift: '搬', drop: '放', lever: '拉', down: '拉', light: '点亮', sign: '拉' }, q3 = V();
+const NUM = '一二三四五六七八九'; let chT = 0; function chapter(r) { const e = $('#chap'); e.classList.remove('go'); e.innerHTML = `<b>${NUM[r]}</b><span>${K.ROOMS[r].name}</span>`; void e.offsetWidth; e.classList.add('go'); }
+const VERB = { lift: '搬', drop: '放', lever: '拉', down: '拉', light: '点亮', sign: '拉', burn: '点火', vent: '放气' }, q3 = V();
 function tip() { // 能做什么，就在东西旁边显示一个按键
   const n = state === 'play' && !w.won && !C.from ? w.near : null, e = $('#tip'), k = n && (n.t !== 'drop' || drops < 3 && mark) ? n.t : ''; if (k !== tipK) { tipK = k; if (k) e.querySelector('span').textContent = VERB[k]; e.classList.toggle('on', !!k); } const a = $('#tAct'), v = n ? VERB[n.t] : ''; if (a.dataset.v !== v) { a.dataset.v = v; a.textContent = v || '搬'; a.classList.toggle('dim', !v); }
   if (!k) return; if (k === 'drop') q3.set(mark.x, mark.gy + .25, mark.z); else if (k === 'lift') q3.set(n.o.x, n.o.y + n.o.h + .42, n.o.z); else q3.set(n.x, n.y + (k === 'light' ? 2.0 : 1.55), n.z); q3.project(cam); e.style.left = clamp((q3.x * .5 + .5) * 100, 6, 94) + '%'; e.style.top = clamp((.5 - q3.y * .5) * 100, 8, 90) + '%';
@@ -187,7 +191,7 @@ export function sim(dt) { const [mx, mz] = moveIn(), n = Math.max(1, Math.ceil(d
 let last = 0; function loop(now) { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, .001, .05); last = now; gamepad(dt); if (paused) return; sim(dt); tickWorld(dt); tip(); if (!window.NODRAW) draw(); snd.update(dt, w, state); adapt(); }
 async function boot() {
   quality(qn); const bar = $('#load i'), pc = $('#load b'), prog = [0, 0], show = () => { const p = prog[0] * .8 + prog[1] * .2; bar.style.transform = `scaleX(${p})`; pc.textContent = Math.round(p * 100); }, tick = async p => { prog[0] = p; show(); await new Promise(r => setTimeout(r)); }; const mus = snd.load(p => { prog[1] = p; show(); });
-  await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); if (qs.has('room')) start(clamp(+qs.get('room') - 1 || 0, 0, 7)); requestAnimationFrame(loop);
+  await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); if (qs.has('room')) start(clamp(+qs.get('room') - 1 || 0, 0, 8)); requestAnimationFrame(loop);
 }
 const API = { T, U, R, C, V, K, post, scene, cam, perf, keys, inp, joy, store, load, sim, tickWorld, draw, start, again, pause, menu, press, turn, tip, resize, snd, get w() { return w; }, set w(v) { w = v; }, get hero() { return hero; }, get view() { return view; }, get state() { return state; }, set state(v) { state = v; }, get paused() { return paused; }, set sky(v) { skyT = v; }, step, create, enter, zone, setTouch: useTouch };
 window.G3 = API; if (!TEST) boot().catch(e => { console.error(e); sorry(); });

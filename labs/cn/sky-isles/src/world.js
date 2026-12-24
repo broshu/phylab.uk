@@ -8,20 +8,22 @@ const hit = (b, s) => b.x + b.w > s.x0 && b.x - b.w < s.x1 && b.z + b.w > s.z0 &
 
 export function create(room = 0) {
   const w = { t: 0, ev: [], room, p: null, items: [], L: K.POOLS.map(p => p.y), mov: {}, plate: 0, door: 0, cart: { z: K.CART.near, v: 0 }, lev: [false, false], emf: 0, phi: 0, cool: 0, power: 0, lift: { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }, gauge: 0, hatch: 0, open: false, sign: 1, won: false, wonT: 0, fade: 0, near: null };
-  const M = w.mov, mk = (n, boxes) => M[n] = { n, boxes: boxes.map(b => ({ ...b, mov: n })), dx: 0, dy: 0, dz: 0 };
+  const M = w.mov, mk = (n, boxes) => M[n] = { n, boxes: boxes.map(b => ({ ...b, mov: n })), x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
   const B = K.BARGE; K.BARGES.forEach((q, i) => mk('barge' + i, [{ ...q, y0: 0, y1: B.deck, m: 'none' }, { ...q, x1: q.x0 + .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, x0: q.x1 - .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, z1: q.z0 + .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, z0: q.z1 - .12, y0: 0, y1: B.h, m: 'none', climb: 1 }]));
   mk('raft', [{ ...K.RAFT0, y0: 0, y1: K.RAFT.h, m: 'none', climb: 1 }]); mk('door', [{ ...K.DOOR0, y0: 0, y1: K.DOOR0.h, m: 'none' }]);
   mk('cart', [{ x0: K.CART.x0, x1: K.CART.x1, y0: K.CART.y - K.CART.h, y1: K.CART.y, z0: -K.CART.len / 2, z1: K.CART.len / 2, m: 'none' }]);
-  const E = K.LIFT; mk('lift', [{ x0: E.x0, x1: E.x1, y0: -.25, y1: 0, z0: E.z0, z1: E.z1, m: 'none' }]); mk('hatch', [{ x0: E.x0, x1: E.x1, y0: E.hatch, y1: E.hatch + .2, z0: E.z0, z1: E.z1, m: 'none' }]);
+  const E = K.LIFT; mk('lift', [{ x0: E.x0, x1: E.x1, y0: -.25, y1: 0, z0: E.z0, z1: E.z1, m: 'none' }]); mk('basket', (() => { const r = K.BAL.r, h = K.BAL.rail, F = { x0: -r, x1: r, z0: -r, z1: r, y0: 0 }; return [{ ...F, y1: .15, m: 'none' }, { ...F, x1: -r + .12, y1: h, m: 'none', climb: 1 }, { ...F, x0: r - .12, y1: h, m: 'none', climb: 1 }, { ...F, z1: -r + .12, y1: h, m: 'none', climb: 1 }, { ...F, z0: r - .12, y1: h, m: 'none', climb: 1 }]; })()); mk('hatch', [{ x0: E.x0, x1: E.x1, y0: E.hatch, y1: E.hatch + .2, z0: E.z0, z1: E.z1, m: 'none' }]);
   for (const m of Object.values(M)) m.rel = m.boxes.map(b => ({ ...b }));
   w.fl = { barge0: { y: 0, v: 0 }, barge1: { y: 0, v: 0 }, raft: { y: 0, v: 0 } };
   enter(w, room, true); return w;
 }
 // 从某一段开始，或者重来这一段
+const dock = w => { w.bal = { x: K.BAL.x, y: K.BAL.y, z: K.BAL.z, vx: 0, vy: 0, vz: 0, lv: 0, land: true, away: 0, fire: 0, vent: 0, cool: 0 }; };
 export function enter(w, room, all) {
+  dock(w);
   const R = K.ROOMS[room]; w.room = room; w.near = null; if (all) { w.door = room > 0 ? 1 : 0; w.lev = [room > 5, room > 5]; w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.won = false; w.wonT = 0; w.gauge = 0; w.sign = 1; }
   if (all || !w.items.length) w.items = K.START.iron.map(([x, y, z, r], i) => ({ id: i, k: 'iron', x, y, z, vx: 0, vy: 0, vz: 0, w: K.IRON.s, h: K.IRON.h, room: r, home: [x, y, z] })).concat([{ id: 99, k: 'mag', x: K.START.mag[0], y: K.START.mag[1], z: K.START.mag[2], vx: 0, vy: 0, vz: 0, w: K.MAG.s, h: K.MAG.h, room: 3, home: [...K.START.mag] }], K.START.wood.map(([x, y, z], i) => ({ id: 20 + i, k: 'wood', x, y, z, vx: 0, vy: 0, vz: 0, w: K.WOOD.s, h: K.WOOD.h, room: 7, home: [x, y, z] })));
-  if (!all && room === 7) w.sign = 1; if (room === 7) { w.lift = { y: K.LIFT.top, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = true; w.hatch = 1; w.lev = [true, true]; }
+  if (!all && room === 7) w.sign = 1; if (room >= 7) { w.lift = { y: K.LIFT.top, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = true; w.hatch = 1; w.lev = [true, true]; }
   if (!all) { if (room === 5) w.lev = [false, false]; if (room === 5 || room === 6) { w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.gauge = 0; } }
   for (const o of w.items) if (o.room === room || all) { [o.x, o.y, o.z] = o.home; o.vx = o.vy = o.vz = 0; o.held = false; o.ground = null; }
   if (room <= 3) w.cart = { z: K.CART.near, v: 0 }; if (room === 4 && all) w.cart = { z: K.CART.far, v: 0 };
@@ -45,7 +47,7 @@ function water(w, dt) { // 水位：排开多少水，就升多少
 }
 function settle(w) { w.L = K.POOLS.map(p => p.y); const B = K.BARGE, R = K.RAFT; w.fl.barge0 = { y: w.L[0] - B.m / B.a, v: 0 }; w.fl.barge1 = { y: w.L[1] - (B.m + 3 * K.IRON.m) / B.a, v: 0 }; w.fl.raft = { y: w.L[0] - R.m / R.a, v: 0 }; }
 function place(w, snap) { // 把会动的东西放到新位置，记下这一步移动了多少
-  const M = w.mov, put = (n, y = 0, z = 0) => { const m = M[n]; m.dy = snap ? 0 : y - m.y; m.dz = snap ? 0 : z - m.z; m.y = y; m.z = z; m.boxes.forEach((b, i) => { const r = m.rel[i]; b.y0 = r.y0 + y; b.y1 = r.y1 + y; b.z0 = r.z0 + z; b.z1 = r.z1 + z; }); };
+  const M = w.mov, put = (n, y = 0, z = 0, x = 0) => { const m = M[n]; m.dx = snap ? 0 : x - m.x; m.dy = snap ? 0 : y - m.y; m.dz = snap ? 0 : z - m.z; m.x = x; m.y = y; m.z = z; m.boxes.forEach((b, i) => { const r = m.rel[i]; b.x0 = r.x0 + x; b.x1 = r.x1 + x; b.y0 = r.y0 + y; b.y1 = r.y1 + y; b.z0 = r.z0 + z; b.z1 = r.z1 + z; }); }; put('basket', w.bal.y, w.bal.z, w.bal.x);
   put('barge0', w.fl.barge0.y); put('barge1', w.fl.barge1.y); put('raft', w.fl.raft.y); put('door', K.DOOR0.y - w.door * (K.DOOR0.h + .05)); put('cart', 0, w.cart.z); put('lift', w.lift.y); put('hatch', w.hatch > .5 ? 200 : 0);
 }
 export const solids = w => { const S = []; for (const m of Object.values(w.mov)) for (const b of m.boxes) S.push(b); for (const o of w.items) if (!o.held) S.push(o.box = { x0: o.x - o.w, x1: o.x + o.w, y0: o.y, y1: o.y + o.h, z0: o.z - o.w, z1: o.z + o.w, item: o }); return S; };
@@ -67,14 +69,27 @@ function move(w, b, S, dt, me) { // 分轴移动，撞到就停；矮台阶直�
   if (b.ground) { b.landV = -b.vy; b.y = top; b.vy = 0; }
   if (b.vy <= 0) for (const i of K.ISLES) if (b.y <= i.y + EPS && b.y > i.y - 1.2 && K.onIsle(i, b.x, b.z) && b.y >= top) { b.landV = b.ground ? b.landV : -b.vy; b.y = i.y; b.vy = 0; b.ground = b.ground || i; }
 }
+// 热气球：一层一层升降，被那个高度的风带着走；碰到岩岛就停，落地就稳住
+export const inBasket = (w, b) => { const B = w.bal, r = K.BAL.r; return Math.abs(b.x - B.x) < r && Math.abs(b.z - B.z) < r && b.y > B.y - .1 && b.y < B.y + 3; };
+function balloon(w, dt) {
+  const B = w.bal, p = w.p, r = K.BAL.r, on = inBasket(w, p); B.fire = Math.max(0, B.fire - dt); B.vent = Math.max(0, B.vent - dt); B.cool -= dt;
+  if (!on && !B.land && (B.away += dt) > 2.5) { dock(w); return true; } if (on || B.land) B.away = 0;
+  const want = clamp((K.HL[B.lv] - B.y) * .55, -2.2, 2.2); B.vy = ap(B.vy, want, 1.5 * dt); let g = -99; for (const s of K.STATIC) if (s.y1 <= B.y + .5 && s.y1 > g && B.x + r > s.x0 && B.x - r < s.x1 && B.z + r > s.z0 && B.z - r < s.z1) g = s.y1; for (const i of K.ISLES) if (i.y <= B.y + .5 && i.y > g && [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].some(([a, c]) => K.onIsle(i, B.x + a, B.z + c))) g = i.y;
+  B.y += B.vy * dt; if (B.y <= g + .001 && B.vy <= 0) { if (!B.land) emit(w, 'touch', { v: -B.vy }); B.y = g; B.vy = 0; B.land = true; } else B.land = B.y <= g + .02 && B.vy < .05;
+  const [wx, wz] = B.land ? [0, 0] : K.windAt(B.y), k = 1 - Math.exp(-dt * (B.land ? 8 : .7)); B.vx += (wx * K.WV - B.vx) * k; B.vz += (wz * K.WV - B.vz) * k; B.x += B.vx * dt; B.z += B.vz * dt;
+  const push = (x, z, R) => { const dx = B.x - x, dz = B.z - z, d = Math.hypot(dx, dz); if (d < R && d > .01) { const nx = dx / d, nz = dz / d, v = B.vx * nx + B.vz * nz; B.x = x + nx * R; B.z = z + nz * R; if (v < 0) { if (v < -.9 && B.cool <= 0) { emit(w, 'bump'); B.cool = 3; } B.vx -= v * nx; B.vz -= v * nz; } } };
+  for (const i of K.ISLES) if (i.y > B.y + .5 && i.y < B.y + 14) push(i.x, i.z, i.r * .97 + r); if (B.y < K.TOWER.y + 14) push(K.TOWER.x, K.TOWER.z, K.TOWER.r + 3.3);
+  if (B.x < -45 || B.x > 110 || B.z < -245 || B.z > -50) { emit(w, 'fall'); [p.x, p.y, p.z] = K.ROOMS[8].at; p.vx = p.vy = p.vz = 0; p.ground = null; dock(w); return true; }
+  return false;
+}
 const beltUnder = (w, b) => { if (!b.ground || b.ground.belt === undefined) return null; const i = K.BELTS.findIndex(q => b.x >= q.x0 && b.x < q.x1 && b.z >= q.z0 && b.z < q.z1), q = K.BELTS[i < 0 ? b.ground.belt : i], s = q.lever < 0 || w.lev[q.lever] ? 1 : -1; return [q.d[0] * s * K.BV, q.d[1] * s * K.BV]; };
 const emit = (w, t, o = {}) => w.ev.push({ t, ...o });
 
 // 面前能做什么：搬、放、拉
 export function look(w) {
   const p = w.p, fx = -Math.sin(p.dir), fz = -Math.cos(p.dir); let best = null, bd = 9;
-  const lv = K.LEVERS.map((l, i) => ({ t: 'lever', i, x: l.x, y: l.y, z: l.z })).concat([{ t: 'down', x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { t: 'light', x: K.CRYSTAL.x, y: K.CRYSTAL.y, z: K.CRYSTAL.z }, { t: 'sign', x: K.SIGN.x, y: K.SIGN.y, z: K.SIGN.z }]);
-  for (const l of lv) { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz); if (d < (l.t === 'light' ? 1.7 : 1.45) && Math.abs(l.y - p.y) < 1.2 && (l.t === 'down' || dx * fx + dz * fz > -.2 * d) && d < bd && !(l.t === 'light' && w.won) && !(l.t === 'down' && w.lift.y < K.LIFT.bot + .3)) { bd = d; best = l; } }
+  const lv = K.LEVERS.map((l, i) => ({ t: 'lever', i, x: l.x, y: l.y, z: l.z })).concat([{ t: 'down', x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { t: 'light', x: K.CRYSTAL.x, y: K.CRYSTAL.y, z: K.CRYSTAL.z }, { t: 'sign', x: K.SIGN.x, y: K.SIGN.y, z: K.SIGN.z }]); if (inBasket(w, p)) lv.push({ t: 'burn', x: w.bal.x + .85, y: w.bal.y, z: w.bal.z - .3 }, { t: 'vent', x: w.bal.x - .85, y: w.bal.y, z: w.bal.z - .3 });
+  for (const l of lv) { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz); if (d < (l.t === 'light' ? 1.7 : 1.45) && Math.abs(l.y - p.y) < 1.2 && (l.t === 'down' || l.t === 'burn' || l.t === 'vent' || dx * fx + dz * fz > -.2 * d) && d < bd && !(l.t === 'light' && w.won) && !(l.t === 'down' && w.lift.y < K.LIFT.bot + .3)) { bd = d; best = l; } }
   if (best) return best; if (p.hold) return { t: 'drop' };
   for (const o of w.items) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(Math.max(0, Math.abs(dx) - o.w), Math.max(0, Math.abs(dz) - o.w)), dd = Math.hypot(dx, dz), i = poolOf(o.x, o.z), wet = i >= 0 && o.y < w.L[i]; if (d > REACH - .3 || o.y > p.y + 1.7 || o.y < p.y - (wet ? 5.2 : 1.1)) continue; const s = dd - (dx * fx + dz * fz) / Math.max(dd, .01) * .8 - (o.y - p.y) * .15; if (dx * fx + dz * fz > -.35 * dd && s < bd) { bd = s; best = { t: 'lift', o, x: o.x, y: o.y, z: o.z }; } }
   return best;
@@ -86,6 +101,7 @@ function act(w, S) {
   const p = w.p, a = look(w); if (!a) return emit(w, 'nope');
   if (a.t === 'lever') { w.lev[a.i] = !w.lev[a.i]; return emit(w, 'lever', { i: a.i }); }
   if (a.t === 'down') { const l = w.lift; if (l.mode === 'lower') { l.mode = 'brake'; l.t = 0; } else if (l.mode === 'idle') { l.mode = 'lower'; l.t = 0; } return emit(w, 'lever', { i: 2 }); }
+  if (a.t === 'burn' || a.t === 'vent') { const B = w.bal, up = a.t === 'burn'; if (up ? B.lv > 3 : B.lv < 1) return emit(w, 'nope'); B.lv += up ? 1 : -1; B[up ? 'fire' : 'vent'] = 1.6; return emit(w, a.t); }
   if (a.t === 'sign') { zap(w); w.sign = -w.sign; return emit(w, 'lever', { i: 3 }); }
   if (a.t === 'light') { w.won = true; w.wonT = 0; return emit(w, 'win'); }
   if (a.t === 'drop') { const s = spot(w, S), o = p.hold; if (!s) return emit(w, 'nope'); Object.assign(o, { x: s.x, y: s.y, z: s.z, vx: p.vx * .3, vy: 0, vz: p.vz * .3, held: false, ground: null }); p.hold = null; return emit(w, 'drop', { o }); }
@@ -119,9 +135,9 @@ export function step(w, inp, dt = DT) {
     const [px, pz, pr] = E.plate, st = occ && Math.abs(p.x - px) < pr + .1 && Math.abs(p.z - pz) < pr + .1; if (st && !w.onP) w.thud = clamp(p.landV * .012, 0, .06); w.onP = st; w.thud = Math.max(0, (w.thud || 0) - dt);
     const to = st ? w.thud > 0 ? 1 : (.62 + (p.hold ? .08 : 0)) * (1 + clamp(l.a, -G, 40) / G) : 0; w.gauge += (to - w.gauge) * (1 - Math.exp(-dt / .06)); if (w.gauge >= 1 && !w.open) { w.open = true; emit(w, 'click'); } w.hatch = ap(w.hatch, w.open ? 1 : 0, dt * 1.6);
   }
-  place(w); let S = solids(w);
+  const back = balloon(w, dt), ride = !back && inBasket(w, p); place(w, back); let S = solids(w);
   // 站在会动的东西上，跟着动
-  for (const b of [p, ...w.items]) { if (b.held) continue; const m = b.ground && b.ground.mov ? w.mov[b.ground.mov] : null; if (m) { b.y += m.dy; b.z += m.dz; } else if (b.ground && b.ground.item && !b.ground.item.held) { let g = b.ground, k = 0; while (g && g.item && k++ < 5) g = g.item.ground; if (g && g.mov) { b.y += w.mov[g.mov].dy; b.z += w.mov[g.mov].dz; } } }
+  for (const b of [p, ...w.items]) { if (b.held) continue; const m = b.ground && b.ground.mov ? w.mov[b.ground.mov] : null; if (m) { b.x += m.dx; b.y += m.dy; b.z += m.dz; } else if (b === p && ride && !b.ground) { const q = w.mov.basket; b.x += q.dx; b.y += q.dy; b.z += q.dz; } else if (b.ground && b.ground.item && !b.ground.item.held) { let g = b.ground, k = 0; while (g && g.item && k++ < 5) g = g.item.ground; if (g && g.mov) { b.x += w.mov[g.mov].dx; b.y += w.mov[g.mov].dy; b.z += w.mov[g.mov].dz; } } }
   for (const m of Object.values(w.mov)) for (const s of m.boxes) for (const b of [p, ...w.items]) if (!b.held && hit(b, s) && s.y1 - b.y < .6) { b.y = s.y1 + EPS; b.vy = Math.max(b.vy, 0); }
   S = solids(w);
   // —— 小人 ——
@@ -159,9 +175,9 @@ export function step(w, inp, dt = DT) {
     const lim = o.room === 7 ? 44 : o.room < 3 ? 50 : w.room < 5 && !inPipe(o.x, o.z) ? 50 : 30; if (o.y < lim) { [o.x, o.y, o.z] = o.k === 'mag' && w.room >= 5 ? [2, 37.6, -78.6] : o.room === 2 ? [1.5, w.fl.barge1.y + 2.6, -41] : o.home; o.vx = o.vy = o.vz = 0; }
   }
   // —— 走到哪一段了；掉下去就回到刚才站稳的地方 ——
-  const r = w.room, Z = p.z; if (r === 0 && Z < -23.6) w.room = 1; if (r === 1 && Z < -35.9 && p.x > .2) w.room = 2; if (r === 2 && Z < -49.6) w.room = 3; if (r === 3 && Z < -70.2 && p.y > 57) w.room = 4; if (r === 4 && p.y < 40 && Z < -77.1) w.room = 5; if (r === 5 && onTop(w, p, 'lift') && w.lift.y > K.LIFT.bot + .5) w.room = 6; if (r === 6 && Z < -90.4 && p.y > 46.8) w.room = 7; if (r === 7 && w.lift.y < 45 && onTop(w, p, 'lift')) w.room = 6; if (w.room !== r) emit(w, 'room', { r: w.room });
-  const bad = w.room === 7 ? p.y < 43.5 : w.room >= 5 ? p.y < 34 : pi < 0 && !pipe && !(w.room === 4 && p.y < 40) && p.y < (w.room === 0 ? 57 : w.room < 3 ? 56.5 : 55.5);
-  if (bad) { [p.x, p.y, p.z] = p.safe; p.vx = p.vy = p.vz = 0; p.ground = null; p.q = 0; emit(w, 'fall'); }
+  const r = w.room, Z = p.z; if (r === 0 && Z < -23.6) w.room = 1; if (r === 1 && Z < -35.9 && p.x > .2) w.room = 2; if (r === 2 && Z < -49.6) w.room = 3; if (r === 3 && Z < -70.2 && p.y > 57) w.room = 4; if (r === 4 && p.y < 40 && Z < -77.1) w.room = 5; if (r === 5 && onTop(w, p, 'lift') && w.lift.y > K.LIFT.bot + .5) w.room = 6; if (r === 6 && Z < -90.4 && p.y > 46.8) w.room = 7; if (r === 7 && w.lift.y < 45 && onTop(w, p, 'lift')) w.room = 6; if (r === 7 && p.y > 51.3 && Z < -120.1 && p.ground) w.room = 8; if (w.room !== r) emit(w, 'room', { r: w.room });
+  const bad = w.room >= 7 ? p.y < 43.5 : w.room >= 5 ? p.y < 34 : pi < 0 && !pipe && !(w.room === 4 && p.y < 40) && p.y < (w.room === 0 ? 57 : w.room < 3 ? 56.5 : 55.5);
+  if (bad) { [p.x, p.y, p.z] = p.safe; p.vx = p.vy = p.vz = 0; p.ground = null; p.q = 0; if (w.room === 8 && p.z > -150) dock(w), place(w, true); emit(w, 'fall'); }
   else if (p.ground && !p.ground.mov && !p.ground.item && p.ground.belt === undefined && p.ground.m !== 'tramp' && !p.ground.gnd) { p.st = (p.st || 0) + dt; if (p.st > .35) { p.st = 0; const g = p.ground, ok = g.r ? K.onIsle(g, p.x * 1, p.z) && Math.hypot(p.x - g.x, p.z - g.z) < K.rimOf(g, Math.atan2(p.z - g.z, p.x - g.x)) - 1 : p.x > g.x0 + .5 && p.x < g.x1 - .5 && p.z > g.z0 + .5 && p.z < g.z1 - .5; if (ok) p.safe = [p.x, p.y, p.z]; } }
   w.near = look(w);
 }
