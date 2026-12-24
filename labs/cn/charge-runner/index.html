@@ -67,7 +67,7 @@ button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 <div class="sheet" id="start"><div class="panel">
   <h1>电磁闯关</h1>
   <p class="given"><span><i>m</i> = 1 kg</span><span><i>q</i> = ±1 C</span><span><i>g</i> = 10 m/s²</span></p>
-  <div class="keys"><span><kbd>← →</kbd>走</span><span><kbd>↑</kbd>跳</span><span><kbd>空格</kbd>拾取 / 放下</span><span><kbd>R</kbd>重来</span><span><kbd>Tab</kbd>全图</span></div>
+  <div class="keys"><span><kbd>← →</kbd>走 / 蹬滑板</span><span><kbd>↑</kbd>跳</span><span><kbd>空格</kbd>拾取 / 放下</span><span><kbd>R</kbd>重来</span><span><kbd>Tab</kbd>全图</span></div>
   <button class="big" id="go">开始</button>
   <p id="best"></p>
 </div></div>
@@ -82,7 +82,7 @@ button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 <!-- ============ 物理：只管计算，不碰画面。单位 m、kg、s、C，y 向上 ============ -->
 <script id="physics">
 (()=>{
-const DT=1/240, G=10, WALK=3, JUMP=5, BOARD_V=3, HW=.25, HT=1, REACH=.6, EPS=1e-6;
+const DT=1/240, G=10, WALK=3, JUMP=5, BOARD_V=3, KICK=1, KICK_MAX=5, KICK_T=.32, HW=.25, HT=1, REACH=.6, EPS=1e-6;
 
 // 力的登记表。以后加新机关的力（弹簧等），在这里加一项。每项返回 [Fx, Fy]。
 const FORCES=[
@@ -134,7 +134,7 @@ function create(L,emit=()=>{}){
   g.saved=snap(g); return g;
 }
 function spawn(g,s){
-  Object.assign(g,{x:s.x,y:s.y,vx:0,vy:0,hand:s.hand,foot:null,ground:true,face:1,dead:0,items:s.items.map(i=>({...i}))});
+  Object.assign(g,{x:s.x,y:s.y,vx:0,vy:0,hand:s.hand,foot:null,kickT:0,ground:true,face:1,dead:0,items:s.items.map(i=>({...i}))});
 }
 function snap(g){ // 存档时一律下滑板，滑板停在身后
   const items=g.items.map(i=>({...i}));
@@ -165,6 +165,16 @@ function jump(g){
   if(!g.ground||g.foot||g.dead||g.won) return;
   g.vy=JUMP;g.ground=false;g.emit('jump');
 }
+// 蹬滑板：按一下蹬一脚，速度改变 1 m/s。脚相对接触面最快 5 m/s，
+// 所以在逆行的传送带上脚跟不上，向右蹬不会加速。
+function kick(g,dir){
+  if(!g.ground||!g.foot||g.dead||g.won||g.kickT>0) return;
+  const v=g.vx+dir*KICK,rel=v-(support(g)?.belt||0);
+  g.face=dir;g.kickT=KICK_T;
+  const ok=v*dir<=KICK_MAX+EPS&&rel*dir<=KICK_MAX+EPS;
+  if(ok) g.vx=v;
+  g.emit('kick',ok);
+}
 function fail(g,zone){
   g.fails[zone]=(g.fails[zone]||0)+1;
   if(g.fails[zone]>=3) g.hint[zone]=true;
@@ -175,7 +185,7 @@ function reset(g){if(g.won||g.dead)return;g.tries++;g.emit('retry');spawn(g,g.sa
 function step(g,input){
   const h=DT;
   if(g.won) return;
-  g.time+=h;
+  g.time+=h;g.kickT=Math.max(0,g.kickT-h);
   for(const i of g.items){ // 传送带会带走放在上面的电荷，滑板有轮子，不会被带走
     if(ITEMS[i.type].rolls) continue;
     const s=g.L.solids.find(s=>s.belt&&Math.abs(s.y1-i.y)<EPS&&i.x>s.x0-.1&&i.x<s.x1);
@@ -218,7 +228,7 @@ function step(g,input){
     else if(g.y<g.L.floor) die(g);
   }
 }
-globalThis.Phys={DT,HW,HT,ITEMS,FORCES,create,step,act,jump,reset,near,forces,qOf};
+globalThis.Phys={DT,HW,HT,KICK_T,kick,ITEMS,FORCES,create,step,act,jump,reset,near,forces,qOf};
 })();
 </script>
 
@@ -271,7 +281,7 @@ function beep(f0,f1,d,type='sine',v=.12,at=0){
   o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);
   a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d);
 }
-const SFX={jump:()=>beep(300,560,.16),land:()=>beep(150,70,.12,'triangle',.22),take:()=>{beep(620,620,.07);beep(930,930,.12,'sine',.12,.07)},drop:()=>beep(520,330,.12),
+const SFX={kick:()=>beep(210,120,.13,'triangle',.16),jump:()=>beep(300,560,.16),land:()=>beep(150,70,.12,'triangle',.22),take:()=>{beep(620,620,.07);beep(930,930,.12,'sine',.12,.07)},drop:()=>beep(520,330,.12),
   lift:()=>beep(220,700,.55,'sine',.09),die:()=>beep(420,90,.4,'triangle',.16),save:()=>{beep(523,523,.1);beep(784,784,.18,'sine',.12,.1)},win:()=>[523,659,784,1047].forEach((f,i)=>beep(f,f,.24,'triangle',.16,i*.12))};
 
 /* ---- 事件：物理算完通知画面 ---- */
@@ -279,6 +289,7 @@ function on(type){
   SFX[type]?.();
   if(type==='jump'||type==='lift'||type==='land') puff(g.x,g.y,type==='land'?7:4);
   if(type==='land'){squash=clamp((g.impact||0)/6,.25,1);trail=null}
+  if(type==='kick') puff(g.x-g.face*.35,g.y,5);
   if(type==='take') ring(g.x,g.y+.6);
   if(type==='die'){for(let i=0;i<12;i++)parts.push({x:g.x,y:Math.max(g.y+.4,-1.4),vx:(Math.random()-.5)*4,vy:3+Math.random()*4,g:9,r:.09,life:.7,t:0,col:'#FFC83D'});seg.bad=true;trail=null}
   if(type==='retry') seg.bad=true;
@@ -414,6 +425,8 @@ function hero(st){
   const lift=pose==='walk'?[Math.max(0,Math.cos(ph))*.09,Math.max(0,-Math.cos(ph))*.09]:pose==='jump'?[.05,.14]:pose==='fly'?[.1,.04]:[0,0];
   const bob=pose==='walk'?Math.abs(Math.cos(ph))*.035:pose==='stand'?Math.sin(clock*2.6)*.012:0;
   c.lineCap='round';
+  const kk=st.foot&&st.kickT>0?1-st.kickT/P.KICK_T:-1; // 蹬地进度 0→1
+  if(kk>=0){legs[1]=.06;legs[0]=.24-.8*kk;lift[0]=-.21+.3*Math.max(0,kk-.6);c.rotate(.12*Math.sin(kk*Math.PI))}
   legs.forEach((l,i)=>{c.strokeStyle='#E09A1F';c.lineWidth=.1;c.beginPath();c.moveTo(i?.09:-.09,-.26);c.lineTo(l,-.09-lift[i]);c.stroke();
     c.fillStyle=C.ink;rr(l-.09,-.12-lift[i],.22,.12,.06);c.fill()});
   c.translate(0,-bob);
@@ -459,7 +472,7 @@ function drawForces(){
 }
 function prompt(){
   if(g.dead||!g.ground||g.won||!running)return;const it=P.near(g);$('#tAct').classList.toggle('near',!!it);
-  if(!it)return;const y=it.y+(it.type==='board'?.62:.85)+Math.sin(clock*4)*.04,yy=Math.max(y,g.y+1.45);
+  if(!it)return;const y=(g.foot?.55:0)+it.y+(it.type==='board'?.62:.85)+Math.sin(clock*4)*.04,yy=Math.max(y,g.y+(g.foot?1.68:1.45));
   if(touch){c.fillStyle=C.paper;c.beginPath();c.moveTo(it.x-.13,-yy-.1);c.lineTo(it.x+.13,-yy-.1);c.lineTo(it.x,-yy+.1);c.fill();return}
   c.fillStyle=C.ink;rr(it.x-.38,-yy-.2,.76,.4,.12);c.fill();text('空格',it.x,yy,.22,C.paper);world();
 }
@@ -487,6 +500,7 @@ function frame(dt){
   for(const i of g.items){if(i.type==='board')board(i.x,i.y);else charge(i.type,i.x,i.y+.42+Math.sin(clock*2.5+i.x)*.05)}
   prompt();
   if(!g.dead){if(g.foot)board(g.x,g.y);hero({...g,pose:pose(g),sq:squash,ph:walkPh})}
+  if(g.foot&&g.ground&&!g.dead)plate('*v* = '+Math.abs(g.vx).toFixed(0)+' m/s',g.x,g.y+2.2,C.ink);
   drawParts(dt);drawForces();
 }
 
@@ -528,7 +542,7 @@ function drawReplay(dt){
 /* ---- 操作：键盘和触屏 ---- */
 function press(k){
   if(!running)return;
-  if(k==='left'||k==='right')input[k]=true;
+  if(k==='left'||k==='right'){input[k]=true;if(g.foot)P.kick(g,k==='right'?1:-1)}
   if(k==='jump')P.jump(g);
   if(k==='act')P.act(g);
 }
