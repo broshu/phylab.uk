@@ -738,10 +738,13 @@ function sim(){
 
 /* ---- 开始、通关、回放 ---- */
 function begin(){T=THEMES[L.theme||'day'];$('#hq').textContent=L.q||'±1 C';layers.clear();trails=[];trail=null;parts=[];segs=[];newSeg();g=P.create(L,on);cam=null;input.left=input.right=false;acc=0}
+// 第三关是单独的一页（3D），在 level3/ 里
+const L3=()=>{const d=document.createElement('div'),k=document.createElement('button'),s=document.createElement('span');let o={};try{o=JSON.parse(localStorage.getItem('charge-runner-3'))||{}}catch{}
+  k.className='big';k.textContent='第三关';k.onclick=()=>location.assign('level3/');s.textContent=o.score?`${o.rank}　${o.score}`:'';d.append(k,s);return d};
 function menu(){
   running=false;release();$('#win').hidden=true;$('#start').hidden=false;const b=store.get();
   $('#levels-list').replaceChildren(...LEVELS.map(l=>{const d=document.createElement('div'),k=document.createElement('button'),s=document.createElement('span');
-    k.className='big';k.textContent=l.name;k.dataset.level=l.id;k.onclick=()=>start(l);s.textContent=b[l.id]?'最快 '+fmt(b[l.id]):'';d.append(k,s);return d}));
+    k.className='big';k.textContent=l.name;k.dataset.level=l.id;k.onclick=()=>start(l);s.textContent=b[l.id]?'最快 '+fmt(b[l.id]):'';d.append(k,s);return d}),L3());
   $(`#levels-list [data-level="${L.id}"]`).focus({preventScroll:true});
 }
 function start(l=L){L=l;begin();$('#start').hidden=$('#win').hidden=true;running=true;document.activeElement?.blur()}
@@ -749,9 +752,9 @@ let rp=0;
 function showWin(){
   const b=store.get(),old=b[L.id];if(!old||g.time<old){b[L.id]=+g.time.toFixed(2);store.set(b)}
   $('#wTime').textContent=fmt(g.time);$('#wTry').textContent=g.tries+' 次';$('#wBest').textContent=fmt(Math.min(g.time,old||1e9));
-  const nx=LEVELS[LEVELS.indexOf(L)+1];$('#wName').textContent=L.name+'通过';$('#next').hidden=!nx;$('#next').onclick=()=>start(nx);
+  const nx=LEVELS[LEVELS.indexOf(L)+1];$('#wName').textContent=L.name+'通过';$('#next').onclick=()=>nx?start(nx):location.assign('level3/');
   $('#replay').style.setProperty('--ar',(L.width/9.6).toFixed(3));
-  running=false;rp=0;$('#win').hidden=false;$(nx?'#next':'#again').focus({preventScroll:true});
+  running=false;rp=0;$('#win').hidden=false;$('#next').focus({preventScroll:true});
 }
 function drawReplay(dt){
   const r=$('#replay'),w=Math.round(r.clientWidth*dpr),h=Math.round(r.clientHeight*dpr);if(!w)return;if(r.width!==w||r.height!==h){r.width=w;r.height=h}

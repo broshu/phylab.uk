@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>风暴之眼 · 电磁闯关第三关</title>
+<link rel="preload" href="assets/title.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:T;src:url(assets/title.woff2) format('woff2');font-display:block}
+:root{--red:#ff4a3d;--blue:#3d8bff;--gold:#ffd27a;--ink:#f6f1e7;--f:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--t:T,'Noto Serif SC','Songti SC',serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#05060d;color:var(--ink);font-family:var(--f);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;touch-action:none}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;transform-origin:0 0;container-type:size;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+.rot #app{transform:translateX(var(--short)) rotate(90deg);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:none;letter-spacing:inherit}
+kbd{font:600 1em var(--f);display:inline-block;min-width:2em;text-align:center;padding:.16em .6em;border:1.5px solid currentColor;border-radius:.42em;line-height:1.35}
+/* 电影黑边 */
+.lb{position:absolute;left:0;right:0;height:9cqh;background:#04050a;transition:transform 1.1s cubic-bezier(.7,0,.2,1);z-index:2;pointer-events:none}
+.lb.a{top:0;transform:translateY(-101%)}.lb.b{bottom:0;transform:translateY(101%)}
+[data-s=menu] .lb,[data-s=end] .lb,.cin .lb{transform:none}
+section{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s,visibility .7s;z-index:4}
+/* 标题 */
+[data-s=menu] #title{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .7s,visibility 0s}
+#title{background:linear-gradient(90deg,#05060dcc 0,#05060d66 34cqw,#05060d00 60cqw)}
+#title .in{position:absolute;left:max(7cqw,var(--sl));bottom:17cqh}
+#title small{font:500 clamp(13px,2.3cqh,22px) var(--f);letter-spacing:.62em;opacity:.86;display:block;margin-left:.3em}
+h1{font:400 clamp(54px,16.5cqh,176px)/1.12 var(--t);letter-spacing:.06em;margin:.06em 0 .10em -.04em;text-shadow:0 0 .5em #ff9a5a55,0 .04em .3em #0008}
+#title p{font-size:clamp(14px,2.7cqh,26px);letter-spacing:.24em;opacity:.95;display:flex;align-items:center;gap:.9em;margin-bottom:5.2cqh}
+.q{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;border:2px solid;font:700 1em/1 var(--f);letter-spacing:0;box-shadow:0 0 .8em currentColor,inset 0 0 .5em currentColor}
+.q.p{color:var(--red)}.q.n{color:var(--blue)}
+.btn{font-size:clamp(17px,3.3cqh,32px);letter-spacing:.42em;padding:.62em 1.35em .62em 1.75em;border:1.5px solid #f6f1e7aa;border-radius:99px;background:#f6f1e714;backdrop-filter:blur(6px);transition:.25s}
+.btn:hover,.btn:focus-visible{background:var(--ink);color:#15121c;outline:0;box-shadow:0 0 2.2em #ffd9a088}
+.sub{font-size:clamp(13px,2.15cqh,20px);letter-spacing:.16em;opacity:.82;padding:.7em 1em;border-radius:99px;transition:.2s}
+.sub:hover,.sub:focus-visible{opacity:1;background:#f6f1e71f;outline:0}
+#best{font-size:clamp(12px,1.9cqh,18px);letter-spacing:.16em;opacity:.75;margin:1.4em 0 0 .4em;min-height:1.4em}
+.opt{position:absolute;top:calc(9cqh + 2.2cqh);right:max(3cqw,var(--sr));display:flex;gap:.4em}
+#keys{position:absolute;right:max(4cqw,var(--sr));bottom:12.5cqh;display:flex;gap:2.2em;font-size:clamp(12px,1.9cqh,18px);letter-spacing:.1em;opacity:.9}
+#keys span{display:flex;gap:.7em;align-items:center}.touch #keys{display:none}
+/* 游戏中 */
+#hud{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .5s;text-shadow:0 0 .6em #0009,0 1px 2px #0009}
+[data-s=play] #hud{opacity:1}
+#hud>*{transition:opacity .5s}.cin #hp,.cin #sc,.cin #bar,.cin #bPause{opacity:0}
+#hp{position:absolute;left:max(3cqw,var(--sl));top:max(4.2cqh,var(--st));display:flex;gap:.45em;font-size:clamp(11px,2.1cqh,20px)}
+#hp i{width:.72em;height:1.9em;border-radius:.2em;transform:skewX(-14deg);background:var(--ink);box-shadow:0 0 .9em #fff8;transition:.3s}
+#hp i.off{background:#fff2;box-shadow:none}#hp.low i:not(.off){background:var(--red);box-shadow:0 0 1em var(--red);animation:bl .5s infinite alternate}@keyframes bl{to{opacity:.35}}
+#sc{position:absolute;right:calc(max(3cqw,var(--sr)) + 3.4em);top:max(3.1cqh,var(--st));text-align:right;font-variant-numeric:tabular-nums}
+#score{font:400 clamp(22px,4.6cqh,46px)/1 var(--t);letter-spacing:.02em}
+#mult{font:400 clamp(15px,2.8cqh,28px)/1 var(--t);margin-left:.5em;color:#fffb;transition:.2s}#mult.hot{color:var(--gold);text-shadow:0 0 .7em #ffb84d}
+#combo{display:block;font:500 clamp(11px,1.8cqh,17px) var(--f);opacity:.75;height:1.3em;letter-spacing:.1em}#combo:not(:empty)::after{content:' 连击'}
+#bPause{position:absolute;right:max(2.4cqw,var(--sr));top:max(2.6cqh,var(--st));width:2.4em;height:2.4em;pointer-events:auto;opacity:.75}#bPause svg{display:block;margin:auto}
+#bar{position:absolute;left:0;right:0;top:0;height:3px;background:#fff1}#bar i{display:block;height:100%;transform-origin:0 0;transform:scaleX(0);background:linear-gradient(90deg,var(--gold),#fff);box-shadow:0 0 10px var(--gold)}
+#act{position:absolute;left:max(7cqw,var(--sl));top:36cqh;opacity:0;display:flex;align-items:center;gap:.5em;font:400 clamp(40px,12cqh,128px)/1 var(--t)}
+#act b{font-weight:400;opacity:.32;font-size:1.65em}#act span{letter-spacing:.16em}#act.go{animation:act 4.2s both}
+@keyframes act{0%{opacity:0;transform:translateX(-3cqw);filter:blur(12px)}14%{opacity:1;transform:none;filter:none}76%{opacity:1;transform:translateX(.8cqw)}100%{opacity:0;transform:translateX(3cqw);filter:blur(8px)}}
+#hint{position:absolute;left:0;right:0;top:20cqh;display:flex;justify-content:center;align-items:center;gap:.8em;font-size:clamp(18px,4cqh,40px);font-weight:600;letter-spacing:.14em;opacity:0;transform:translateY(1.5cqh)}#hint.on{opacity:1;transform:none;transition:.4s}
+#hint kbd{font-size:.82em;letter-spacing:.04em;background:#0b0d18a8}
+#pop{position:absolute;left:0;right:0;top:30cqh;text-align:center;font:400 clamp(20px,4.6cqh,46px) var(--t);letter-spacing:.3em;text-indent:.3em;color:var(--gold);text-shadow:0 0 .8em #ff9d2e;opacity:0}#pop.go{animation:pop .7s both}
+@keyframes pop{0%{opacity:0;transform:scale(1.7)}22%{opacity:1;transform:none}60%{opacity:1}100%{opacity:0;transform:translateY(-2.5cqh)}}
+#dm{position:absolute;left:0;right:0;bottom:4cqh;text-align:center;font-size:clamp(12px,2cqh,18px);letter-spacing:.2em;opacity:.7;display:none}.demo #dm{display:block}.demo #hint,.demo #touch{display:none!important}
+/* 触屏 */
+#touch{position:absolute;inset:auto 0 0 0;z-index:3;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;padding:0 max(20px,var(--sr)) max(16px,var(--sb)) max(20px,var(--sl))}
+.touch[data-s=play] #touch{display:flex}#touch div{display:flex;gap:14px;align-items:flex-end}
+#touch button{pointer-events:auto;width:74px;height:74px;border-radius:50%;border:1.5px solid #fff9;background:#0b0d1859;font-size:18px;font-weight:600;backdrop-filter:blur(3px)}#touch button.on{background:#fff5}#touch svg{display:block;margin:auto}
+#tFlip{width:92px!important;height:92px!important;font-size:21px!important;border-width:3px!important}#tFlip[data-q="1"]{border-color:var(--red)!important;box-shadow:0 0 18px var(--red)}#tFlip[data-q="-1"]{border-color:var(--blue)!important;box-shadow:0 0 18px var(--blue)}
+/* 暂停、结算 */
+.paused #pz{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .2s,visibility 0s}#pz{display:grid;place-items:center;background:#05060da8;backdrop-filter:blur(10px)}#pz div{display:grid;gap:1.6cqh;justify-items:center}#pz h2{font:400 clamp(30px,8cqh,84px) var(--t);letter-spacing:.3em;text-indent:.3em;margin-bottom:1cqh}
+[data-s=end] #end{opacity:1;visibility:visible;pointer-events:auto;transition:opacity 1.4s .2s,visibility 0s}
+#end{background:linear-gradient(90deg,#0a0d1cd9 0,#0a0d1c8c 36cqw,#0a0d1c00 62cqw)}#end .in{position:absolute;left:max(7cqw,var(--sl));top:50%;transform:translateY(-50%)}
+#end .top{display:flex;align-items:center;gap:1.1em;margin-bottom:3.4cqh}#rank{font:400 clamp(76px,25cqh,250px)/.9 var(--t);color:var(--gold);text-shadow:0 0 .35em #ff9d2e99}#rank[data-r=S]{background:linear-gradient(180deg,#fff,#ffd27a 45%,#ff8f3a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 .12em #ffae4d)}
+#rs{font:400 clamp(30px,7cqh,72px)/1.1 var(--t);display:block;font-variant-numeric:tabular-nums}#rb{font-size:clamp(12px,2.1cqh,20px);letter-spacing:.2em;color:var(--gold)}
+#end dl{display:grid;grid-template-columns:repeat(4,auto);gap:0 2.2em;justify-content:start;margin-bottom:4.4cqh}#end dt,#end dd{white-space:nowrap}#end dt{font-size:clamp(11px,1.9cqh,18px);opacity:.72;letter-spacing:.16em;grid-row:2}#end dd{font:400 clamp(20px,4.4cqh,44px) var(--t);margin:0;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:.9em;align-items:center;white-space:nowrap}
+/* 加载 */
+#load{position:absolute;inset:0;z-index:9;background:radial-gradient(circle at 50% 46%,#1a1730,#05060d 62%);display:grid;place-content:center;justify-items:center;gap:4.4cqh;transition:opacity 1.2s,visibility 1.2s}body:not([data-s=load]) #load{opacity:0;visibility:hidden}
+#orb{width:17cqh;height:17cqh;position:relative;animation:sp 2.6s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}#orb i{position:absolute;top:50%;width:30%;height:30%;margin-top:-15%;border-radius:50%}#orb i:first-child{left:0;background:var(--red);box-shadow:0 0 3cqh var(--red)}#orb i:last-child{right:0;background:var(--blue);box-shadow:0 0 3cqh var(--blue)}
+#load p{font-size:clamp(13px,2.4cqh,22px);letter-spacing:.34em;opacity:.85}#load u{display:block;width:min(46cqw,420px);height:2px;background:#fff2;text-decoration:none}#load u i{display:block;height:100%;background:#fff;transform-origin:0 0;transform:scaleX(0);transition:transform .25s}
+.low #title .in{bottom:13cqh}.low #title p{margin-bottom:4cqh}.low #hint{top:15cqh}
+</style>
+</head>
+<body data-s="load">
+<div id="app">
+  <canvas id="c"></canvas>
+  <div class="lb a"></div><div class="lb b"></div>
+  <div id="hud">
+    <div id="bar"><i></i></div><div id="hp"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="sc"><span id="score">0</span><b id="mult">×1</b><em id="combo" style="font-style:normal"></em></div>
+    <button id="bPause" aria-label="暂停"><svg width="20" height="22" viewBox="0 0 20 22"><path d="M4 2v18M16 2v18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+    <div id="act"></div><div id="hint"></div><div id="pop"></div><div id="dm">自动演示</div>
+  </div>
+  <div id="touch">
+    <div><button data-k="left" aria-label="左"><svg width="28" height="28" viewBox="0 0 26 26"><path d="M17 4 7 13l10 9z" fill="currentColor"/></svg></button><button data-k="right" aria-label="右"><svg width="28" height="28" viewBox="0 0 26 26"><path d="m9 4 10 9-10 9z" fill="currentColor"/></svg></button></div>
+    <div><button data-k="jump">跳</button><button data-k="act" id="tFlip" data-q="1">换极</button></div>
+  </div>
+  <section id="title"><div class="in">
+      <small>第三关</small><h1>风暴之眼</h1>
+      <p><span class="q p">＋</span><span class="q n">－</span>异性相吸　同性相斥</p>
+      <div class="row"><button class="btn" id="go">开始</button><button class="sub" id="demo">看演示</button><button class="sub home">选关</button></div><div id="best"></div></div>
+    <div class="opt"><button class="sub" id="bFull">全屏</button><button class="sub" id="bQ">画质 极致</button><button class="sub" id="bSnd" aria-pressed="true">声音 开</button></div>
+    <div id="keys"><span><kbd>←</kbd><kbd>→</kbd>滑行</span><span><kbd>↑</kbd>跳</span><span><kbd>空格</kbd>换电荷</span></div>
+  </section>
+  <section id="end"><div class="in"><div class="top"><div id="rank">S</div><div><span id="rs">0</span><span id="rb"></span></div></div>
+      <dl><dd id="r1">0</dd><dd id="r2">0</dd><dd id="r3">0</dd><dd id="r4">0</dd><dt>火花</dt><dt>最高连击</dt><dt>完美</dt><dt>撞击</dt></dl>
+      <div class="row"><button class="btn" id="again">再来一次</button><button class="sub home">返回</button></div></div></section>
+  <section id="pz"><div><h2>暂停</h2><button class="btn" id="resume">继续</button><button class="sub" id="restart">重新开始</button><button class="sub home">返回</button></div></section>
+  <div id="load"><div id="orb"><i></i><i></i></div><p>风暴正在成形　<b style="font-weight:500">0</b>%</p><u><i></i></u></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
