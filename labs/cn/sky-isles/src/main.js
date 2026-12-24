@@ -23,7 +23,7 @@ let sky, land, view, hero, w = create(0), skyT = 0, state = 'load', paused = fal
 const AV = [[0, -1.7, 1.7, -17, -12.6], [0, 4.4, 6.6, -5.1, -2.9], [0, 8.3, 10.9, -10.4, -8.4], [0, 10.6, 11.9, -7.8, -6.6], [0, -12.4, -11.2, -2.6, -1.4], [0, -11.8, -10.2, -.4, .8], [0, -9.9, -8.5, 2.8, 4.2], [1, -3, 4, -91.5, -84.5], [1, -4.4, -3.8, -87.7, -87.1], [1, 4.8, 5.4, -88.9, -88.3], [1, .3, 3.7, -77.4, -73.6], [1, 9.1, 12.9, -89.9, -86.1], [1, 7.8, 9.6, -91.5, -89.7], [1, 12.9, 14.7, -91.5, -89.7], [1, 7.8, 9.6, -100.2, -98.4], [1, 12.9, 14.7, -100.2, -98.4], [1, -10.4, -8.6, -91.8, -87.6], [1, 6.2, 8.6, -79, -77.8], [1, -2.7, -2.1, -93.5, -92.9], [2, 9.2, 13.4, -112.6, -108.5], [2, 9.5, 13.1, -118.4, -114.8], [2, 7, 15.6, -129.3, -119.7], [2, 14.1, 14.9, -115.8, -115], [2, 3, 4.2, -127.2, -126], [3, 55, 59.8, -185.8, -181], [3, 53, 54.2, -179.8, -178.6]];
 const avoid = (i, x, z, m) => AV.some(a => a[0] === i && x > a[1] - m && x < a[2] + m && z > a[3] - m && z < a[4] + m) || (i === 0 && Math.abs(x + Math.sin(z * .5) * .5) < .55 + m && z < 9.5 && z > -13 && Math.sin(z * 2.3 + x * 5) > -.55);
 export async function load(tick) {
-  await makeNoise(p => tick(p * .40)); sky = makeSky(R); scene.add(sky.mesh); await tick(.46); land = new Land(scene, avoid); await tick(.64); view = new View(scene); await tick(.76); hero = new Walker(scene); await tick(.80);
+  await makeNoise(p => tick(p * .40)); sky = makeSky(R); scene.add(sky.mesh); await tick(.46); land = new Land(scene, avoid); land.gd = { 极致: 1, 高: .7, 流畅: .4 }[qn]; await tick(.64); view = new View(scene); await tick(.76); hero = new Walker(scene); await tick(.80);
 }
 
 // ———————————— 镜头 ————————————
@@ -37,10 +37,12 @@ function zone() { // 每个地方合适的镜头：名字、俯角、距离
 }
 const orbit = (t, yaw, pitch, d) => V(t.x + d * Math.sin(yaw) * Math.cos(pitch), t.y + d * Math.sin(pitch), t.z + d * Math.cos(yaw) * Math.cos(pitch));
 const MENU = t => ({ p: V(-2.4 + Math.sin(t * .13) * .5, 61.75 + Math.sin(t * .17) * .12, 13.9), t: V(-2.9, 61.35, -8), fov: 48 });
+const PEEK = { 8: { p: [8, 56.5, -105], t: [6.6, 65, -127], f: 62, d: 4.4 } }; let peek = null;
 const FIN = [{ p: [48.4, 55.7, -171.6], t: [57, 59.6, -183], f: 58 }, { p: [71, 64, -164], t: [56.6, 62.6, -182], f: 56 }, { p: [90, 82, -212], t: [40, 60, -140], f: 52 }];
 function cine() { // 剧情镜头：{ p 位置, t 看向, fov, w 占多少 }
   if (state === 'menu') return { ...MENU(C.t), w: 1 };
   if (state === 'end' || w.won) { const t = w.wonT, a = sm(1.1, 5.2, t), b = sm(6.5, 15, t), L = (k, i) => lerp(lerp(FIN[0][k][i], FIN[1][k][i], a), FIN[2][k][i], b), q = Math.sin(t * .05) * 5 * b; return { p: V(L('p', 0) + q, L('p', 1), L('p', 2)), t: V(L('t', 0), L('t', 1), L('t', 2)), fov: lerp(lerp(FIN[0].f, FIN[1].f, a), FIN[2].f, b), w: sm(.15, 1.7, t) }; }
+  if (peek) { const q = PEEK[peek.r]; peek.t += C.dt; if (C.moving && peek.t > .9 && peek.t < q.d - .9) peek.t = q.d - .9; const k = sm(0, .9, peek.t) * (1 - sm(q.d - .9, q.d, peek.t)); if (peek.t > q.d) peek = null; return { p: V(...q.p), t: V(...q.t), fov: q.f, w: k, soft: 1 }; }
   return null;
 }
 function camera(dt) {
@@ -58,7 +60,7 @@ function camera(dt) {
   const L = C.tg.clone(); let fov = 52; const c = cine(); if (c) { C.mix = c.w; P.lerp(c.p, c.w); L.lerp(c.t, c.w); fov = lerp(fov, c.fov, c.w); } else if (C.from) { C.from.k += dt / 2.1; const k = 1 - sm(0, 1, C.from.k), m = MENU(C.from.t); P.lerp(m.p, k); L.lerp(m.t, k); fov = lerp(fov, m.fov, k); if (C.from.k >= 1) C.from = null; }
   C.shake = Math.max(0, C.shake - dt * 2.2); const a = C.shake * C.shake * .22, t = C.t * 33; P.x += Math.sin(t * 1.1) * a; P.y += Math.sin(t * 1.37 + 1) * a; L.x += Math.sin(t * .93 + 2) * a;
   cam.fov = cam.aspect < 1.5 ? fov / lerp(1, .84, clamp((1.5 - cam.aspect) * 2)) : fov; cam.position.copy(P); cam.lookAt(L); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uCam.value.copy(cam.position);
-  U.uCut.value += ((pipe || c && c.w > .5 ? 0 : 1) - U.uCut.value) * (cut ? 1 : ease(dt, 7));
+  U.uCut.value += ((pipe || c && c.w > .5 && !c.soft ? 0 : 1) - U.uCut.value) * (cut ? 1 : ease(dt, 7));
 }
 const SKY = [0, .08, .18, .45, .68, 1.06, 1.3, 1.46, 1.62]; const skyTo = () => w.won ? 1.62 + .38 * sm(0, 5, w.wonT) : state === 'menu' ? .08 : SKY[w.room];
 const lx = V(), ly = V(), lz = V();
@@ -98,12 +100,15 @@ function events() {
     if (e.t === 'full') B(V(p.x, p.y + .9, p.z), 34, col('#7cc4ff', 1.6), 2.2, { life: .7, size: .07, w: .5 });
     if (e.t === 'win') { view.cablePulse('c4'); B(V(K.CRYSTAL.x, K.CRYSTAL.y + 1.2, K.CRYSTAL.z), 90, col('#a8ecff', 1.7), 4, { life: 1.1, size: .1 }); unlock(); setTimeout(() => { if (w.won && state === 'play') { state = 'end'; document.body.dataset.s = 'end'; focus('#again'); } }, 11500); store.set({ won: 1 }); }
     if (e.t === 'fall') { C.cut = true; C.fade = 1; C.fc = [.93, .90, .88]; }
-    if (e.t === 'room') { chapter(e.r); store.set({ room: e.r, max: Math.max(store.get().max || 0, e.r) }); }
+    if (e.t === 'room') { chapter(e.r); stay = 0; if (PEEK[e.r] && !peek) peek = { r: e.r, t: 0 }; store.set({ room: e.r, max: Math.max(store.get().max || 0, e.r) }); }
     if (e.t === 'drop') drops++; if (e.t === 'nope') { const q = $('#tip'); q.classList.remove('no'); void q.offsetWidth; q.classList.add('no'); }
     snd.sfx(e.t, e, w);
   }
   w.ev.length = 0;
 }
+// 一段里待了很久还没过去，就让关键的东西闪一下，不说话
+let stay = 0, wink = 0; const HINT = [w => [w.items[0]], w => [{ x: -3.4, y: w.fl.barge0.y + 1.7, z: -32.1 }], w => w.items.filter(o => o.room === 2), w => [w.items.find(o => o.k === 'mag')], () => K.DEMO.map(([x, z]) => ({ x, y: 60, z })), () => K.LEVERS, w => [{ x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { x: K.LIFT.plate[0], y: w.lift.y, z: K.LIFT.plate[1] }], w => [{ x: 9.8, y: 47.2, z: -94.6 }, ...w.items.filter(o => o.k === 'wood')], w => [{ x: w.bal.x + .85, y: w.bal.y + .6, z: w.bal.z - .3 }, { x: w.bal.x - .85, y: w.bal.y + .6, z: w.bal.z - .3 }]];
+function nudge(dt) { if (state !== 'play' || w.won) return; stay += dt; if (stay > 180 && (wink -= dt) < 0) { wink = 3.2; for (const o of HINT[w.room](w)) if (o && !o.held) view.burst(V(o.x, o.y + .9, o.z), 16, col('#ffe9a8', 1.5), 1.1, { life: .9, size: .075, w: .7 }); } }
 const NUM = '一二三四五六七八九'; let chT = 0; function chapter(r) { const e = $('#chap'); e.classList.remove('go'); e.innerHTML = `<b>${NUM[r]}</b><span>${K.ROOMS[r].name}</span>`; void e.offsetWidth; e.classList.add('go'); }
 const VERB = { lift: '搬', drop: '放', lever: '拉', down: '拉', light: '点亮', sign: '拉', burn: '点火', vent: '放气' }, q3 = V();
 function tip() { // 能做什么，就在东西旁边显示一个按键
@@ -111,14 +116,15 @@ function tip() { // 能做什么，就在东西旁边显示一个按键
   if (!k) return; if (k === 'drop') q3.set(mark.x, mark.gy + .25, mark.z); else if (k === 'lift') q3.set(n.o.x, n.o.y + n.o.h + .42, n.o.z); else q3.set(n.x, n.y + (k === 'light' ? 2.0 : 1.55), n.z); q3.project(cam); e.style.left = clamp((q3.x * .5 + .5) * 100, 6, 94) + '%'; e.style.top = clamp((.5 - q3.y * .5) * 100, 8, 90) + '%';
 }
 const focus = s => setTimeout(() => $(s)?.focus({ preventScroll: true }), 60);
-function lock() { if (touch || !canvas.requestPointerLock) return; try { const r = canvas.requestPointerLock(); r?.catch?.(() => { }); } catch { } }
+// 刚按过 Esc 时浏览器要等一秒多才肯再锁鼠标，失败了就稍后再试
+function lock(n = 3) { if (touch || !canvas.requestPointerLock || document.pointerLockElement === canvas) return; const again_ = () => { if (n > 0) setTimeout(() => { if (state === 'play' && !paused && !w.won && document.hasFocus()) lock(n - 1); }, 650); }; try { const r = canvas.requestPointerLock(); r?.catch?.(again_); } catch { again_(); } }
 const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
 function start(room = 0) {
-  const menu = state === 'menu' && room === 0; w = create(room); C.from = null; if (menu) { C.from = { k: 0, t: C.t }; C.cut = true; } else { C.cut = true; C.fade = 1; C.fc = [0, 0, 0]; if (state !== 'play') skyT = SKY[room]; } state = 'play'; paused = false; tipK = ''; document.body.classList.remove('paused'); document.body.dataset.s = 'play'; for (const k in keys) keys[k] = false; hero.fresh = true; store.set({ room, max: Math.max(store.get().max || 0, room) }); chapter(room); snd.start(room); document.activeElement?.blur(); lock();
+  const menu = state === 'menu' && room === 0; w = create(room); stay = 0; peek = PEEK[room] ? { r: room, t: 0 } : null; C.from = null; if (menu) { C.from = { k: 0, t: C.t }; C.cut = true; } else { C.cut = true; C.fade = 1; C.fc = [0, 0, 0]; if (state !== 'play') skyT = SKY[room]; } state = 'play'; paused = false; tipK = ''; document.body.classList.remove('paused'); document.body.dataset.s = 'play'; for (const k in keys) keys[k] = false; hero.fresh = true; store.set({ room, max: Math.max(store.get().max || 0, room) }); chapter(room); snd.start(room); document.activeElement?.blur(); lock();
 }
 function again() { if (state !== 'play' || w.won) return; enter(w, w.room, false); C.cut = true; C.fade = 1; C.fc = [0, 0, 0]; hero.fresh = true; snd.sfx('reset'); }
 function pause(v) { if (state !== 'play' || w.won || paused === v) return; paused = v; document.body.classList.toggle('paused', v); if (v) { for (const k in keys) keys[k] = false; joy.x = joy.y = 0; unlock(); snd.pause(true); focus('#resume'); } else { snd.pause(false); document.activeElement?.blur(); lock(); } }
-function menu() { unlock(); state = 'menu'; paused = false; w = create(0); C.cut = true; C.from = null; C.fade = 1; C.fc = [0, 0, 0]; skyT = .08; hero.fresh = true; document.body.classList.remove('paused'); document.body.dataset.s = 'menu'; snd.pause(false); snd.menu(); const s = store.get(), r = s.room || 0; $('#go').textContent = r ? '继续' : '开始'; $$('#rooms button').forEach((e, i) => { e.classList.toggle('on', i === r); e.classList.toggle('seen', i <= (s.max || 0) || !!s.won); }); focus('#go'); }
+function menu() { unlock(); state = 'menu'; paused = false; peek = null; w = create(0); C.cut = true; C.from = null; C.fade = 1; C.fc = [0, 0, 0]; skyT = .08; hero.fresh = true; document.body.classList.remove('paused'); document.body.dataset.s = 'menu'; snd.pause(false); snd.menu(); const s = store.get(), r = s.room || 0; $('#go').textContent = r ? '继续' : '开始'; $$('#rooms button').forEach((e, i) => { e.classList.toggle('on', i === r); e.classList.toggle('seen', i <= (s.max || 0) || !!s.won); }); focus('#go'); }
 
 // —— 键盘和鼠标 ——
 const KEY = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', KeyK: 'jump', KeyE: 'act', KeyJ: 'act', Enter: 'act' };
@@ -150,7 +156,7 @@ function moveIn() { let x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + joy.x +
 // —— 按钮 ——
 function mute() { snd.mute(!snd.muted); for (const e of $$('.bSnd')) e.textContent = snd.muted ? '声音 关' : '声音 开'; }
 const Q = { 极致: { s: 1, d: 2, ms: 12.5, c: 640 }, 高: { s: .85, d: 1.5, ms: 9, c: 520 }, 流畅: { s: .7, d: 1.25, ms: 6, c: 400 } }; let qn = Object.keys(Q)[+qs.get('q') || 0] || '极致';
-function quality(n) { qn = n; post.cloudW = Q[n].c; perf.k = 1; perf.back = 3; perf.lat = []; for (const e of $$('.bQ')) e.textContent = '画质 ' + n; resize(); }
+function quality(n) { qn = n; if (land) land.gd = { 极致: 1, 高: .7, 流畅: .4 }[n]; post.cloudW = Q[n].c; perf.k = 1; perf.back = 3; perf.lat = []; for (const e of $$('.bQ')) e.textContent = '画质 ' + n; resize(); }
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => { });
 $('#rooms').innerHTML = K.ROOMS.map((r, i) => `<button data-r="${i}"><b>${NUM[i]}</b>${r.name}</button>`).join(''); for (const e of $$('#rooms button')) e.onclick = () => { snd.wake(); snd.sfx('ui'); start(+e.dataset.r); };
 $('#go').onclick = () => { snd.wake(); snd.sfx('ui'); start(store.get().room || 0); }; $('#again').onclick = () => { snd.sfx('ui'); store.set({ room: 0 }); start(0); }; $('#resume').onclick = () => pause(false); $('#redo').onclick = () => { pause(false); again(); }; for (const e of $$('.home')) e.onclick = menu; $('#bPause').onclick = e => { e.currentTarget.blur(); pause(true); };
@@ -188,10 +194,10 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const k =
 
 // ———————————— 主循环 ————————————
 export function sim(dt) { const [mx, mz] = moveIn(), n = Math.max(1, Math.ceil(dt * 118)), h = dt / n; for (let i = 0; i < n; i++) { step(w, { mx, mz, jump: inp.jump, act: inp.act }, h); inp.jump = inp.act = false; } events(); }
-let last = 0; function loop(now) { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, .001, .05); last = now; gamepad(dt); if (paused) return; sim(dt); tickWorld(dt); tip(); if (!window.NODRAW) draw(); snd.update(dt, w, state); adapt(); }
+let last = 0; function loop(now) { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, .001, .05); last = now; gamepad(dt); if (paused) return; sim(dt); tickWorld(dt); nudge(dt); tip(); if (!window.NODRAW) draw(); snd.update(dt, w, state); adapt(); }
 async function boot() {
   quality(qn); const bar = $('#load i'), pc = $('#load b'), prog = [0, 0], show = () => { const p = prog[0] * .8 + prog[1] * .2; bar.style.transform = `scaleX(${p})`; pc.textContent = Math.round(p * 100); }, tick = async p => { prog[0] = p; show(); await new Promise(r => setTimeout(r)); }; const mus = snd.load(p => { prog[1] = p; show(); });
   await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); if (qs.has('room')) start(clamp(+qs.get('room') - 1 || 0, 0, 8)); requestAnimationFrame(loop);
 }
-const API = { T, U, R, C, V, K, post, scene, cam, perf, keys, inp, joy, store, load, sim, tickWorld, draw, start, again, pause, menu, press, turn, tip, resize, snd, get w() { return w; }, set w(v) { w = v; }, get hero() { return hero; }, get view() { return view; }, get state() { return state; }, set state(v) { state = v; }, get paused() { return paused; }, set sky(v) { skyT = v; }, step, create, enter, zone, setTouch: useTouch };
+const API = { T, U, R, C, V, K, post, scene, cam, perf, keys, inp, joy, store, load, sim, tickWorld, draw, start, again, pause, menu, press, turn, tip, resize, snd, get w() { return w; }, set w(v) { w = v; }, get hero() { return hero; }, get view() { return view; }, get state() { return state; }, set state(v) { state = v; }, get paused() { return paused; }, get peek() { return peek; }, set stay(v) { stay = v; }, set sky(v) { skyT = v; }, step, create, enter, zone, setTouch: useTouch };
 window.G3 = API; if (!TEST) boot().catch(e => { console.error(e); sorry(); });
