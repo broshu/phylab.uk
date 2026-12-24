@@ -1,0 +1,190 @@
+// 《浮岛机关》：镜头、操作、流程
+import * as T from 'three';
+import { U, makeNoise, clamp, lerp, sm, col } from './gfx.js';
+import * as K from './level.js';
+import { create, enter, step, spot, solids } from './world.js';
+import { makeSky, setSky, exposure } from './sky.js';
+import { Post } from './post.js';
+import { Land } from './isle.js';
+import { Walker } from './walker.js';
+import { View } from './view.js';
+import { Sound } from './audio.js';
+import { pickAll } from './lod.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], qs = new URLSearchParams(location.search), TEST = qs.has('test'), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), D = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, r) => 1 - Math.exp(-dt * r);
+const canvas = $('#c'), sorry = () => { document.body.dataset.s = 'load'; $('#load p').textContent = '这台设备打不开这个游戏'; };
+let R; try { R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) { sorry(); throw e; }
+R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.autoClear = false; R.setPixelRatio(1);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(52, 1.6, .12, 9000), post = new Post(R), snd = new Sound();
+const SH = 27, sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .045; { const c = sun.shadow.camera; c.left = c.bottom = -SH; c.right = c.top = SH; c.near = 5; c.far = 260; } scene.add(sun, sun.target);
+let sky, land, view, hero, w = create(0), skyT = 0, state = 'load', paused = false, touch = false;
+
+// 不长草的地方：[岛, x0, x1, z0, z1]
+const AV = [[0, -1.7, 1.7, -17, -12.6], [0, 4.4, 6.6, -5.1, -2.9], [0, 8.3, 10.9, -10.4, -8.4], [0, 10.6, 11.9, -7.8, -6.6], [0, -12.4, -11.2, -2.6, -1.4], [0, -11.8, -10.2, -.4, .8], [0, -9.9, -8.5, 2.8, 4.2], [1, -3, 4, -91.5, -84.5], [1, -4.4, -3.8, -87.7, -87.1], [1, 4.8, 5.4, -88.9, -88.3], [1, .3, 3.7, -77.4, -73.6], [1, 9.1, 12.9, -89.9, -86.1], [1, 7.8, 9.6, -91.5, -89.7], [1, 12.9, 14.7, -91.5, -89.7], [1, 7.8, 9.6, -100.2, -98.4], [1, 12.9, 14.7, -100.2, -98.4], [1, -10.4, -8.6, -91.8, -87.6], [1, 6.2, 8.6, -79, -77.8], [1, -2.7, -2.1, -93.5, -92.9]];
+const avoid = (i, x, z, m) => AV.some(a => a[0] === i && x > a[1] - m && x < a[2] + m && z > a[3] - m && z < a[4] + m) || (i === 0 && Math.abs(x + Math.sin(z * .5) * .5) < .55 + m && z < 9.5 && z > -13 && Math.sin(z * 2.3 + x * 5) > -.55);
+export async function load(tick) {
+  await makeNoise(p => tick(p * .40)); sky = makeSky(R); scene.add(sky.mesh); await tick(.46); land = new Land(scene, avoid); await tick(.64); view = new View(scene); await tick(.76); hero = new Walker(scene); await tick(.80);
+}
+
+// ———————————— 镜头 ————————————
+const C = { yaw: 0, pitch: .4, dist: 7, zoom: 1, man: 9, zk: '', ease: 0, t: 0, dt: .016, tg: V(), cut: true, fade: 0, fc: [0, 0, 0], shake: 0, mix: 0, from: null, moving: false, lat: 0 };
+function zone() { // 每个地方合适的镜头：名字、俯角、距离
+  const p = w.p, P = K.PIPE; if (Math.abs(p.x - P.cx) < 1.3 && Math.abs(p.z - P.cz) < 1.3 && p.y < P.top - .3 && p.y > P.bot + 1.6) return ['pipe', 79, 4.6];
+  if (w.room === 0) return p.z < -11 ? ['gate', 16, 5.8] : ['isle', 17, 6.4]; if (w.room === 1) return ['dock', 37, 7.8]; if (w.room === 2) return p.z > -44.4 ? ['well', p.y < 59.5 ? 56 : 46, 7.6] : ['tun', 34, 5.8]; if (w.room === 3) return ['cart', 17, 7]; if (w.room === 4) return p.y < 41 ? ['foot', 22, 5.6] : ['pipet', 25, 6.6];
+  if (p.x > 8.6 && p.z < -85.8 && p.z > -90 && p.x < 13) return ['lift', 12, 7.2, 0]; if (p.y > 46) return ['top', 11, 7]; return p.z > -82 ? ['isle2', 16, 6.8] : ['belts', 32, 9.4];
+}
+const orbit = (t, yaw, pitch, d) => V(t.x + d * Math.sin(yaw) * Math.cos(pitch), t.y + d * Math.sin(pitch), t.z + d * Math.cos(yaw) * Math.cos(pitch));
+const MENU = t => ({ p: V(-2.4 + Math.sin(t * .13) * .5, 61.75 + Math.sin(t * .17) * .12, 13.9), t: V(-2.9, 61.35, -8), fov: 48 });
+const FIN = [{ p: [8.6, 49.0, -89.2], t: [11.3, 52.2, -99], f: 58 }, { p: [23, 56, -82], t: [10.5, 55.4, -98], f: 56 }, { p: [35, 69, -127], t: [-3, 53, -72], f: 52 }];
+function cine() { // 剧情镜头：{ p 位置, t 看向, fov, w 占多少 }
+  if (state === 'menu') return { ...MENU(C.t), w: 1 };
+  if (state === 'end' || w.won) { const t = w.wonT, a = sm(1.1, 5.2, t), b = sm(6.5, 15, t), L = (k, i) => lerp(lerp(FIN[0][k][i], FIN[1][k][i], a), FIN[2][k][i], b), q = Math.sin(t * .05) * 5 * b; return { p: V(L('p', 0) + q, L('p', 1), L('p', 2)), t: V(L('t', 0), L('t', 1), L('t', 2)), fov: lerp(lerp(FIN[0].f, FIN[1].f, a), FIN[2].f, b), w: sm(.15, 1.7, t) }; }
+  return null;
+}
+function camera(dt) {
+  const p = w.p, z = zone(), cut = C.cut; C.cut = false;
+  if (z[0] !== C.zk || cut) { C.zk = z[0]; C.ease = 1.5; if (cut) { C.pitch = z[1] * D; C.dist = z[2] * C.zoom; C.yaw = p.dir; C.man = 9; } }
+  C.man += dt; const pipe = C.zk === 'pipe'; if (C.ease > 0 && C.man > .25 || pipe) { C.ease -= dt; C.pitch += (z[1] * D - C.pitch) * ease(dt, pipe ? 5 : 3.2); }
+  if (z[3] !== undefined && !C.moving && C.man > 1.2) C.yaw += wrap(z[3] - C.yaw) * ease(dt, 1.5);      // 升降机里站定后，镜头转到看得见表盘的一面
+  C.dist += (z[2] * C.zoom - C.dist) * ease(dt, 2.6);
+  // 走起来以后，镜头慢慢转到身后；自己转过镜头就先不管
+  if (C.moving && C.man > .9 && !pipe) C.yaw += Math.sin(wrap(p.dir - C.yaw)) * 1.25 * sm(.9, 1.9, C.man) * dt;
+  C.yaw = wrap(C.yaw); C.pitch = clamp(C.pitch, -.16, 1.42);
+  const H = V(p.x, hero.a.y + .98 - .15 * sm(.9, 1.4, C.pitch), p.z); if (cut) C.tg.copy(H); else { C.tg.x += (H.x - C.tg.x) * ease(dt, 15); C.tg.z += (H.z - C.tg.z) * ease(dt, 15); const dy = H.y - C.tg.y; C.tg.y += dy * ease(dt, 5 + Math.min(22, Math.abs(dy) * 7)); }
+  let P = orbit(C.tg, C.yaw, C.pitch, C.dist); if (pipe) { P.x = clamp(P.x, K.PIPE.cx - .95, K.PIPE.cx + .95); P.z = clamp(P.z, K.PIPE.cz - .95, K.PIPE.cz + .95); }
+  for (const i of K.ISLES) { const r = Math.hypot(P.x - i.x, P.z - i.z); if (r < i.r + 2 && C.tg.y > i.y) P.y = Math.max(P.y, i.y + .42 * sm(i.r + 2, i.r - 1, r)); }      // 镜头不钻到地下
+  const L = C.tg.clone(); let fov = 52; const c = cine(); if (c) { C.mix = c.w; P.lerp(c.p, c.w); L.lerp(c.t, c.w); fov = lerp(fov, c.fov, c.w); } else if (C.from) { C.from.k += dt / 2.1; const k = 1 - sm(0, 1, C.from.k), m = MENU(C.from.t); P.lerp(m.p, k); L.lerp(m.t, k); fov = lerp(fov, m.fov, k); if (C.from.k >= 1) C.from = null; }
+  C.shake = Math.max(0, C.shake - dt * 2.2); const a = C.shake * C.shake * .22, t = C.t * 33; P.x += Math.sin(t * 1.1) * a; P.y += Math.sin(t * 1.37 + 1) * a; L.x += Math.sin(t * .93 + 2) * a;
+  cam.fov = cam.aspect < 1.5 ? fov / lerp(1, .84, clamp((1.5 - cam.aspect) * 2)) : fov; cam.position.copy(P); cam.lookAt(L); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uCam.value.copy(cam.position);
+  U.uCut.value += ((pipe || c && c.w > .5 ? 0 : 1) - U.uCut.value) * (cut ? 1 : ease(dt, 7));
+}
+const SKY = [0, .08, .18, .45, .68, 1.06, 1.34]; const skyTo = () => w.won ? 1.34 + .66 * sm(0, 5, w.wonT) : state === 'menu' ? .08 : SKY[w.room];
+const lx = V(), ly = V(), lz = V();
+function light() { // 影子跟着小人走；按影子贴图的格子对齐，走动时边缘不抖
+  sun.color.copy(U.uSunC.value); sun.intensity = 1.05; const c = C.tg.clone().addScaledVector(V(-Math.sin(C.yaw), 0, -Math.cos(C.yaw)), 7), d = U.uSun.value; if (state === 'menu') c.set(2, 60, -4); if (w.won && w.wonT > 3) c.set(8, 48, -92); lz.copy(d); lx.set(0, 1, 0).cross(lz).normalize(); ly.crossVectors(lz, lx); const q = SH * 2 / sun.shadow.mapSize.x, x = Math.round(c.dot(lx) / q) * q, y = Math.round(c.dot(ly) / q) * q, z = c.dot(lz);
+  sun.target.position.set(0, 0, 0).addScaledVector(lx, x).addScaledVector(ly, y).addScaledVector(lz, z); sun.position.copy(sun.target.position).addScaledVector(d, 130); sun.target.updateMatrixWorld();
+}
+let ld = 0, mark = null;
+export function tickWorld(dt, o = {}) { // 根据 w 更新画面里的一切
+  C.t += dt; C.dt = dt; U.uTime.value = o.time ?? U.uTime.value + dt; const to = skyTo(); skyT = o.cut ? to : skyT + clamp(to - skyT, -dt * .3, dt * (w.won ? .3 : .045)); setSky(skyT); w.sky = skyT; U.uHeroC.value.setRGB(1, .80, .48).multiplyScalar(.10 * sm(.7, 2, skyT)); const env = sky.env(skyT); if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = .55;
+  mark = null; if (w.p.hold && (state === 'play')) { const S = solids(w), s = spot(w, S); if (s) mark = { ...s, gy: under(s, S) }; }
+  hero.update(w, dt, { land: ld, moving: C.moving, cheer: w.won && w.wonT > .6 }); ld = 0; camera(dt); view.update(w, dt, hero, mark); land.update(w, cam.position); light(); if (o.cut || ++C.n % 2 === 0 || !C.n) pickAll(cam);
+  const F = post.F; F.uCA.value = .0028; F.uVig.value = .85; C.fade = Math.max(0, C.fade - dt * 1.9); F.uFade.value.set(...C.fc, sm(0, 1, C.fade));
+}
+C.n = 0;
+const under = (b, S) => { let y = -99; for (const L of [K.STATIC, S]) for (const s of L) if (s.item !== w.p.hold && b.x + b.w > s.x0 && b.x - b.w < s.x1 && b.z + b.w > s.z0 && b.z - b.w < s.z1 && s.y1 < b.y + .02 && s.y1 > y) y = s.y1; for (const i of K.ISLES) if (K.onIsle(i, b.x, b.z) && i.y < b.y + .02 && i.y > y) y = i.y; K.POOLS.forEach((p, i) => { if (p.rects.some(r => b.x > r[0] && b.x < r[1] && b.z > r[2] && b.z < r[3]) && w.L[i] > y && w.L[i] < b.y + .3) y = w.L[i]; }); return y; };
+export const draw = (cut = false) => post.render(scene, cam, { rays: 1, blur: .28 * clamp(.0167 / (C.dt || .0167), .15, 1.6), heroDist: cam.position.distanceTo(hero.head), bloom: .19, exp: exposure * .88, flare: .7, cut });
+
+// ———————————— 流程 ————————————
+const store = { get() { try { return JSON.parse(localStorage.getItem('sky-isles')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('sky-isles', JSON.stringify({ ...store.get(), ...v })); } catch { } } };
+const keys = {}, inp = { jump: false, act: false }, joy = { x: 0, y: 0 }, stick = { x: 0, y: 0 }; let drops = 0, tipK = '';
+function events() {
+  const p = w.p, H = V(p.x, p.y, p.z), foot = V(p.x, p.y + .05, p.z), B = (...a) => view.burst(...a), dust = col('#ffe9cc', .10), drop = col('#cfefff', .34), P = o => V(o.x, o.y, o.z);
+  for (const e of w.ev) {
+    if (e.t === 'land') { ld = e.v; if (e.v > 5) B(foot, Math.min(16, e.v * 1.2 | 0), dust, 1.5, { up: 1, flat: 1.6, life: .7, size: .3 }); if (e.v > 13) C.shake = Math.max(C.shake, .5); }
+    if (e.t === 'thud') { B(P(e.o).setY(e.o.y + .05), 14, dust, 1.7, { up: 1, flat: 1.6, life: .7, size: .34, w: .7 }); C.shake = Math.max(C.shake, Math.min(.5, e.v * .035)); }
+    if (e.t === 'splash') { const o = e.o || p, i = K.POOLS.findIndex(q => q.rects.some(r => o.x > r[0] && o.x < r[1] && o.z > r[2] && o.z < r[3])); if (i >= 0) { const v = e.small ? 2.4 : Math.min(7, 2.5 + (e.v || 0) * .45), q = V(o.x, w.L[i] + .04, o.z); B(q, e.small ? 14 : 54, drop, v, { up: 1, flat: .55, life: .8, size: .10, heavy: 1, w: .6 }); view.ripple(o.x, o.z, e.small ? .22 : .5); } }
+    if (e.t === 'boing') { C.shake = .5; B(foot, 24, col('#ffd98a', .6), 3, { up: 1, life: .6, size: .12 }); }
+    if (e.t === 'pulse') { const q = V(K.COIL.x, K.COIL.y, K.COIL.z); B(q, 46, col('#7fd6ff', 1.5), 3.4, { life: .5, size: .075, w: .7 }); view.cablePulse('c1'); view.cablePulse('c2'); }
+    if (e.t === 'clunk') { C.shake = .6; B(V(11, K.LIFT.hatch, -88), 30, col('#ffd08a', 1), 2.6, { life: .5, size: .07, w: 2.4 }); }
+    if (e.t === 'click') { view.cablePulse('c3'); C.shake = .3; }
+    if (e.t === 'bump') { C.shake = .55; }
+    if (e.t === 'win') { view.cablePulse('c4'); B(V(K.CRYSTAL.x, K.CRYSTAL.y + 1.2, K.CRYSTAL.z), 90, col('#a8ecff', 1.7), 4, { life: 1.1, size: .1 }); unlock(); setTimeout(() => { if (w.won && state === 'play') { state = 'end'; document.body.dataset.s = 'end'; focus('#again'); } }, 11500); store.set({ won: 1 }); }
+    if (e.t === 'fall') { C.cut = true; C.fade = 1; C.fc = [.93, .90, .88]; }
+    if (e.t === 'room') { chapter(e.r); store.set({ room: e.r, max: Math.max(store.get().max || 0, e.r) }); }
+    if (e.t === 'drop') drops++; if (e.t === 'nope') { const q = $('#tip'); q.classList.remove('no'); void q.offsetWidth; q.classList.add('no'); }
+    snd.sfx(e.t, e, w);
+  }
+  w.ev.length = 0;
+}
+const NUM = '一二三四五六七'; let chT = 0; function chapter(r) { const e = $('#chap'); e.classList.remove('go'); e.innerHTML = `<b>${NUM[r]}</b><span>${K.ROOMS[r].name}</span>`; void e.offsetWidth; e.classList.add('go'); }
+const VERB = { lift: '搬', drop: '放', lever: '拉', down: '拉', light: '点亮' }, q3 = V();
+function tip() { // 能做什么，就在东西旁边显示一个按键
+  const n = state === 'play' && !w.won && !C.from ? w.near : null, e = $('#tip'), k = n && (n.t !== 'drop' || drops < 3 && mark) ? n.t : ''; if (k !== tipK) { tipK = k; if (k) e.querySelector('span').textContent = VERB[k]; e.classList.toggle('on', !!k); } const a = $('#tAct'), v = n ? VERB[n.t] : ''; if (a.dataset.v !== v) { a.dataset.v = v; a.textContent = v || '搬'; a.classList.toggle('dim', !v); }
+  if (!k) return; if (k === 'drop') q3.set(mark.x, mark.gy + .25, mark.z); else if (k === 'lift') q3.set(n.o.x, n.o.y + n.o.h + .42, n.o.z); else q3.set(n.x, n.y + (k === 'light' ? 2.0 : 1.55), n.z); q3.project(cam); e.style.left = clamp((q3.x * .5 + .5) * 100, 6, 94) + '%'; e.style.top = clamp((.5 - q3.y * .5) * 100, 8, 90) + '%';
+}
+const focus = s => setTimeout(() => $(s)?.focus({ preventScroll: true }), 60);
+function lock() { if (touch || !canvas.requestPointerLock) return; try { const r = canvas.requestPointerLock(); r?.catch?.(() => { }); } catch { } }
+const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+function start(room = 0) {
+  const menu = state === 'menu' && room === 0; w = create(room); C.from = null; if (menu) { C.from = { k: 0, t: C.t }; C.cut = true; } else { C.cut = true; C.fade = 1; C.fc = [0, 0, 0]; if (state !== 'play') skyT = SKY[room]; } state = 'play'; paused = false; tipK = ''; document.body.classList.remove('paused'); document.body.dataset.s = 'play'; for (const k in keys) keys[k] = false; hero.fresh = true; store.set({ room, max: Math.max(store.get().max || 0, room) }); chapter(room); snd.start(room); document.activeElement?.blur(); lock();
+}
+function again() { if (state !== 'play' || w.won) return; enter(w, w.room, false); C.cut = true; C.fade = 1; C.fc = [0, 0, 0]; hero.fresh = true; snd.sfx('reset'); }
+function pause(v) { if (state !== 'play' || w.won || paused === v) return; paused = v; document.body.classList.toggle('paused', v); if (v) { for (const k in keys) keys[k] = false; joy.x = joy.y = 0; unlock(); snd.pause(true); focus('#resume'); } else { snd.pause(false); document.activeElement?.blur(); lock(); } }
+function menu() { unlock(); state = 'menu'; paused = false; w = create(0); C.cut = true; C.from = null; C.fade = 1; C.fc = [0, 0, 0]; skyT = .08; hero.fresh = true; document.body.classList.remove('paused'); document.body.dataset.s = 'menu'; snd.pause(false); snd.menu(); const s = store.get(), r = s.room || 0; $('#go').textContent = r ? '继续' : '开始'; $$('#rooms button').forEach((e, i) => { e.classList.toggle('on', i === r); e.classList.toggle('seen', i <= (s.max || 0) || !!s.won); }); focus('#go'); }
+
+// —— 键盘和鼠标 ——
+const KEY = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', KeyK: 'jump', KeyE: 'act', KeyJ: 'act', Enter: 'act' };
+const press = k => { if (state !== 'play' || paused || w.won) return; if (k === 'jump') inp.jump = true; else if (k === 'act') inp.act = true; };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; snd.wake(); if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'play') { e.preventDefault(); pause(!paused); } return; } if (e.code === 'KeyM') return mute();
+  if (state !== 'play' || paused) return; const k = KEY[e.code]; if (k) { e.preventDefault(); if (!e.repeat) { keys[k] = true; press(k); } } else if (e.code === 'KeyR' && !e.repeat) again();
+});
+addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys[k] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); }); addEventListener('contextmenu', e => e.preventDefault());
+const turn = (dx, dy, k = 1) => { if (state !== 'play' || paused || w.won) return; C.yaw -= dx * .0031 * k; C.pitch += dy * .0026 * k; C.man = 0; };
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && !paused && !w.won && !touch) pause(true); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) turn(clamp(e.movementX, -140, 140), clamp(e.movementY, -140, 140)); });
+let drag = null; canvas.addEventListener('mousedown', e => { if (state !== 'play' || paused || touch) return; if (document.pointerLockElement === canvas) { if (e.button === 0) press('act'); } else { drag = [e.clientX, e.clientY]; lock(); } }); addEventListener('mousemove', e => { if (drag && document.pointerLockElement !== canvas) { turn(e.clientX - drag[0], e.clientY - drag[1], 1.4); drag = [e.clientX, e.clientY]; } }); addEventListener('mouseup', () => drag = null);
+addEventListener('wheel', e => { if (state === 'play' && !paused) C.zoom = clamp(C.zoom * Math.exp(e.deltaY * .0009), .6, 1.7); }, { passive: true });
+// —— 触屏 ——  左半边是摇杆，右半边拖动转镜头
+const useTouch = () => { if (touch) return; touch = true; document.body.classList.add('touch'); resize(); }; if (matchMedia('(hover:none) and (pointer:coarse)').matches) setTimeout(useTouch); addEventListener('touchstart', useTouch, { once: true, passive: true });
+let rot = false; const pt = e => rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY], tp = { mv: null, lk: null }, sk = $('#stick');
+$('#pad').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || state !== 'play') return; e.preventDefault(); const [x, y] = pt(e), L = x < (rot ? innerHeight : innerWidth) * .45; try { $('#pad').setPointerCapture(e.pointerId); } catch { } if (L && !tp.mv) { tp.mv = { id: e.pointerId, x, y }; sk.style.left = x + 'px'; sk.style.top = y + 'px'; sk.classList.add('on'); sk.firstElementChild.style.transform = ''; } else if (!tp.lk) tp.lk = { id: e.pointerId, x, y }; });
+$('#pad').addEventListener('pointermove', e => { const [x, y] = pt(e); if (tp.mv?.id === e.pointerId) { const M = 52; let dx = x - tp.mv.x, dy = y - tp.mv.y; const d = Math.hypot(dx, dy); if (d > M) { dx *= M / d; dy *= M / d; } sk.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const k = d < 7 ? 0 : 1; joy.x = dx / M * k; joy.y = -dy / M * k; } else if (tp.lk?.id === e.pointerId) { turn(x - tp.lk.x, y - tp.lk.y, 1.9); tp.lk.x = x; tp.lk.y = y; } });
+const lift = e => { if (tp.mv?.id === e.pointerId) { tp.mv = null; joy.x = joy.y = 0; sk.classList.remove('on'); } if (tp.lk?.id === e.pointerId) tp.lk = null; }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('#pad').addEventListener(n, lift);
+for (const e of $$('#touch button')) { const k = e.dataset.k; e.addEventListener('pointerdown', v => { v.preventDefault(); e.classList.add('on'); press(k); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) e.addEventListener(n, () => e.classList.remove('on')); }
+// —— 手柄 ——  左摇杆走，右摇杆看，A 跳，X 或 B 搬放拉，Y 重来这一段
+let pb = []; function gamepad(dt) {
+  const g = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected); stick.x = stick.y = 0; if (!g) return; const B = g.buttons.map(x => x.pressed), dn = i => B[i] && !pb[i], ax = i => { const v = g.axes[i] || 0; return Math.abs(v) > .16 ? v : 0; };
+  if (state === 'play' && !paused) { stick.x = ax(0) + (B[15] ? 1 : 0) - (B[14] ? 1 : 0); stick.y = -ax(1) + (B[12] ? 1 : 0) - (B[13] ? 1 : 0); const x = ax(2), y = ax(3); if (x || y) turn(x * dt * 900, y * dt * 620); if (dn(0)) press('jump'); if (dn(1) || dn(2) || dn(7)) press('act'); if (dn(3)) again(); if (dn(9)) pause(true); } else if (dn(0) || dn(9)) { if (paused) pause(false); else if (state === 'menu') $('#go').click(); else if (state === 'end') menu(); } pb = B;
+}
+function moveIn() { let x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + joy.x + stick.x, y = (keys.up ? 1 : 0) - (keys.down ? 1 : 0) + joy.y + stick.y; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (w.won || C.from && C.from.k < .3) x = y = 0; C.moving = l > .12 && !w.won; const s = Math.sin(C.yaw), c = Math.cos(C.yaw); return [x * c - y * s, -x * s - y * c]; }
+
+// —— 按钮 ——
+function mute() { snd.mute(!snd.muted); for (const e of $$('.bSnd')) e.textContent = snd.muted ? '声音 关' : '声音 开'; }
+const Q = { 极致: { s: 1, d: 2, ms: 12.5, c: 640 }, 高: { s: .85, d: 1.5, ms: 9, c: 520 }, 流畅: { s: .7, d: 1.25, ms: 6, c: 400 } }; let qn = Object.keys(Q)[+qs.get('q') || 0] || '极致';
+function quality(n) { qn = n; post.cloudW = Q[n].c; perf.k = 1; perf.back = 3; perf.lat = []; for (const e of $$('.bQ')) e.textContent = '画质 ' + n; resize(); }
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => { });
+$('#rooms').innerHTML = K.ROOMS.map((r, i) => `<button data-r="${i}"><b>${NUM[i]}</b>${r.name}</button>`).join(''); for (const e of $$('#rooms button')) e.onclick = () => { snd.wake(); snd.sfx('ui'); start(+e.dataset.r); };
+$('#go').onclick = () => { snd.wake(); snd.sfx('ui'); start(store.get().room || 0); }; $('#again').onclick = () => { snd.sfx('ui'); store.set({ room: 0 }); start(0); }; $('#resume').onclick = () => pause(false); $('#redo').onclick = () => { pause(false); again(); }; for (const e of $$('.home')) e.onclick = menu; $('#bPause').onclick = e => { e.currentTarget.blur(); pause(true); };
+for (const e of $$('.bSnd')) e.onclick = () => { snd.wake(); mute(); }; for (const e of $$('.bQ')) e.onclick = () => { const k = Object.keys(Q); quality(k[(k.indexOf(qn) + 1) % 3]); if (paused) { tickWorld(.001); draw(true); } }; for (const e of $$('.bFull')) { if (!document.documentElement.requestFullscreen) e.hidden = true; e.onclick = full; } document.addEventListener('fullscreenchange', () => { for (const e of $$('.bFull')) e.textContent = document.fullscreenElement ? '退出全屏' : '全屏'; });
+
+// ———————————— 画质 ————————————
+function resize() {
+  const W = innerWidth, H = innerHeight; rot = touch && H > W; const x = rot ? H : W, y = rot ? W : H, a = $('#app').style; a.width = x + 'px'; a.height = y + 'px'; a.setProperty('--short', W + 'px'); document.body.classList.toggle('rot', rot); document.body.classList.toggle('low', y <= 460); const d = Math.min(devicePixelRatio || 1, Q[qn].d, Math.sqrt(5.6e6 / (x * y))); R.setSize(Math.round(x * d), Math.round(y * d), false); cam.aspect = x / y; post.samples = d >= 1.4 ? 2 : 4; post.W = canvas.width; post.H = canvas.height; post.dirty = true; fit();
+}
+addEventListener('resize', resize);
+// 载入时在最重的场面实测画一帧要多久，算出这台设备画得起多少像素；玩的时候再按显卡真正画完一帧的时间微调
+const gl = R.getContext(), px4 = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4), FIX = +qs.get('scale') || 0;
+const perf = { a: 3, c: 5, k: 1, lat: [], n: 0, hold: 0, back: 3, up: false };      // 一帧 ≈ a + c × 百万像素（毫秒）；k 是运行中的修正
+const mpx = () => canvas.width * canvas.height / 1e6, model = () => Math.max(.25, Q[qn].ms - perf.a) / perf.c;
+function fit() { const q = Q[qn], s = FIX || clamp(Math.sqrt(perf.k * model() / mpx()), .38, q.s); if (Math.abs(s - post.scale) > .015 || post.dirty) { post.scale = s; post.dirty = false; post.alloc(); } }
+async function warm(tick) { // 把所有东西画一遍，提前编译着色器、上传模型，正式玩的时候才不会卡
+  const vis = [], cull = []; tickWorld(.016, { cut: true }); scene.traverse(o => { if (!o.visible) { vis.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
+  try { await Promise.race([R.compileAsync(scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn(e); } await tick(.86); const s = post.scale; post.scale = .12; post.alloc(); draw(true); await tick(.89); draw(true); done(); post.scale = s; post.alloc(); vis.forEach(o => o.visible = false); cull.forEach(o => o.frustumCulled = true); await tick(.91);
+}
+async function calibrate(tick) {
+  if (FIX) return; const mp = mpx(), t0 = performance.now(), B = [0, 1, 2, 5, 6]; let worst = 0, at = 1, n = 0; const set = s => { post.scale = s; post.alloc(); return mp * s * s; };
+  const cost = q => { w = create(q); C.cut = true; tickWorld(.016, { cut: true }); draw(true); done(); let m = 1e9; for (let i = 0; i < 4; i++) { const t = performance.now(); draw(false); done(); m = Math.min(m, performance.now() - t); } return m; };
+  const s0 = Math.min(.5, Math.sqrt(1 / mp)), p0 = set(s0); for (const q of B) { const m = cost(q); if (m > worst) { worst = m; at = q; } await tick(.91 + .09 * ++n / (B.length + 1)); if (m > 120 || performance.now() - t0 > 8000) break; }
+  if (worst < 70) { const p1 = set(Math.min(1, s0 * 1.7)), m1 = cost(at); perf.c = Math.max(.4, (m1 - worst) / (p1 - p0)); perf.a = Math.max(.5, worst - perf.c * p0); } else { perf.a = 0; perf.c = worst / p0; } perf.t = Math.round(performance.now() - t0); post.dirty = true; fit(); await tick(1);
+}
+function probe() { // 从提交到画完要多久
+  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; gl.flush(); const t0 = performance.now(), poll = () => { const d = performance.now() - t0; if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED || d > 400) { gl.deleteSync(s); perf.lat.push(d); } else setTimeout(poll, 1); }; setTimeout(poll, 1);
+}
+function adapt() {
+  if (FIX || document.hidden) return; if (++perf.n % 12 === 0) probe(); if (perf.lat.length < 5) return; const L = perf.ms = perf.lat.sort((x, y) => x - y)[2], q = Q[qn], by = f => { perf.k = post.scale ** 2 * mpx() / model() * f; fit(); }; perf.lat = []; perf.hold--;
+  if (L > 18) { if (perf.up) perf.back = Math.min(40, perf.back * 2); perf.up = false; if (post.scale > .39) { by(clamp(14 / L, .7, .92)); perf.hold = perf.back; } }
+  else if (L < 10 && post.scale < q.s - .02 && perf.hold <= 0) { by(L < 5 ? 1.35 : 1.15); perf.up = true; perf.hold = 2; } else if (perf.hold <= 0) perf.up = false;
+}
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const k = Object.keys(Q).indexOf(qn) + 1; if (k < 3) location.replace('?q=' + k); else sorry(); });
+
+// ———————————— 主循环 ————————————
+export function sim(dt) { const [mx, mz] = moveIn(), n = Math.max(1, Math.ceil(dt * 118)), h = dt / n; for (let i = 0; i < n; i++) { step(w, { mx, mz, jump: inp.jump, act: inp.act }, h); inp.jump = inp.act = false; } events(); }
+let last = 0; function loop(now) { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, .001, .05); last = now; gamepad(dt); if (paused) return; sim(dt); tickWorld(dt); tip(); if (!window.NODRAW) draw(); snd.update(dt, w, state); adapt(); }
+async function boot() {
+  quality(qn); const bar = $('#load i'), pc = $('#load b'), prog = [0, 0], show = () => { const p = prog[0] * .8 + prog[1] * .2; bar.style.transform = `scaleX(${p})`; pc.textContent = Math.round(p * 100); }, tick = async p => { prog[0] = p; show(); await new Promise(r => setTimeout(r)); }; const mus = snd.load(p => { prog[1] = p; show(); });
+  await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); if (qs.has('room')) start(clamp(+qs.get('room') - 1 || 0, 0, 6)); requestAnimationFrame(loop);
+}
+const API = { T, U, R, C, V, K, post, scene, cam, perf, keys, inp, joy, store, load, sim, tickWorld, draw, start, again, pause, menu, press, turn, tip, resize, snd, get w() { return w; }, set w(v) { w = v; }, get hero() { return hero; }, get view() { return view; }, get state() { return state; }, set state(v) { state = v; }, get paused() { return paused; }, set sky(v) { skyT = v; }, step, create, enter, zone, setTouch: useTouch };
+window.G3 = API; if (!TEST) boot().catch(e => { console.error(e); sorry(); });
