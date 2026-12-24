@@ -9,27 +9,32 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#22384A;color:var(--ink);font-family:var(--font);
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;touch-action:none}
-#stage{position:fixed;inset:0;height:100dvh;display:grid;place-items:center}
+/* 手机竖着拿时，整个界面顺时针转 90° 横着显示，玩家自然会把手机横过来 */
+#app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;transform-origin:0 0;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+.rot #app{transform:translateX(var(--short)) rotate(90deg);
+  --sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+#stage{position:absolute;inset:0;display:grid;place-items:center}
 #view{display:block}
 i{font-family:'Times New Roman',Times,serif;font-style:italic}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:none}
 button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
-#hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
+#hud{position:absolute;top:max(10px,var(--st));left:max(12px,var(--sl));right:max(12px,var(--sr));
   display:flex;gap:8px;align-items:center;pointer-events:none}
 #hud .chip{background:#FFFBF2D9;border-radius:99px;padding:6px 14px;font-size:14px;line-height:1.4;white-space:nowrap}
 #hud .gap{flex:1}
 #hud button{pointer-events:auto;border:0;background:#FFFBF2D9;border-radius:99px;min-width:44px;height:36px;padding:0 13px;font-size:14px;white-space:nowrap}
 #hud button:hover{background:#FFFBF2}
 #hud button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-#touch{position:fixed;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;
-  padding:0 max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;
+  padding:0 max(18px,var(--sr)) max(12px,var(--sb)) max(18px,var(--sl))}
 .touch #touch{display:flex}
 #touch div{display:flex;gap:12px}
 #touch button{pointer-events:auto;width:68px;height:68px;border-radius:50%;border:2px solid #FFFBF2;background:#22384A99;color:#FFFBF2;font-size:17px;font-weight:600}
 #touch button.on{background:var(--go)}
 #touch button.near{background:#E4572ECC}
 #touch svg{display:block;margin:auto}
-.sheet{position:fixed;inset:0;display:grid;place-items:center;background:#22384A73;padding:12px;z-index:3}
+.sheet{position:absolute;inset:0;display:grid;place-items:center;background:#22384A73;padding:12px;z-index:3}
 .sheet[hidden]{display:none}
 .panel{background:var(--paper);border-radius:22px;padding:26px 32px;max-width:560px;width:100%;max-height:100%;text-align:center}
 .panel h1{font-size:38px;line-height:1.2;letter-spacing:.06em}
@@ -49,16 +54,21 @@ button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 #win h2{font-size:28px}
 #win .stats{display:flex;justify-content:center;gap:34px;margin:6px 0 10px;font-size:14px}
 #win .stats b{display:block;font-size:26px;line-height:1.25;font-variant-numeric:tabular-nums}
-#replay{display:block;width:min(100%,(100dvh - 190px)*var(--ar,2.9));aspect-ratio:var(--ar,2.9);border-radius:12px;margin:0 auto 14px}
-#turn{position:fixed;inset:0;background:#22384A;color:var(--paper);display:none;place-items:center;text-align:center;font-size:22px;z-index:9}
-#turn svg{display:block;margin:0 auto 16px}
-@media (max-width:700px){#hud{gap:5px}#hud .chip{padding:6px 9px}#hud button{padding:0 10px}}
-@media (orientation:portrait){.touch #turn{display:grid}}
-@media (max-height:430px){.panel{padding:16px 26px}.panel h1{font-size:30px}#win .panel{max-width:560px;padding:10px 20px}#win h2{font-size:20px}
-  #win .stats{margin:0 0 6px}#win .stats b{font-size:20px}#replay{margin-bottom:8px;width:min(100%,(100dvh - 158px)*var(--ar,2.9))}#win .big{font-size:17px;padding:7px 36px}#hud .chip,#hud button{font-size:13px}}
+#replay{display:block;width:min(100%,(var(--vh,100dvh) - 190px)*var(--ar,2.9));aspect-ratio:var(--ar,2.9);border-radius:12px;margin:0 auto 14px}
+.narrow #hud{gap:5px}.narrow #hud .chip{padding:6px 9px}.narrow #hud button{padding:0 10px}
+.low .panel{padding:16px 26px}
+.low .panel h1{font-size:30px}
+.low #win .panel{max-width:560px;padding:10px 20px}
+.low #win h2{font-size:20px}
+.low #win .stats{margin:0 0 6px}
+.low #win .stats b{font-size:20px}
+.low #replay{margin-bottom:8px;width:min(100%,(var(--vh,100dvh) - 158px)*var(--ar,2.9))}
+.low #win .big{font-size:17px;padding:7px 36px}
+.low #hud .chip,.low #hud button{font-size:13px}
 </style>
 </head>
 <body>
+<div id="app">
 <div id="stage"><canvas id="view"></canvas></div>
 <div id="hud">
   <span class="chip"><i>m</i> = 1 kg</span><span class="chip"><i>q</i> = <span id="hq">±1 C</span></span><span class="chip"><i>g</i> = 10 m/s²</span>
@@ -80,8 +90,8 @@ button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
   <canvas id="replay"></canvas>
   <div class="row"><button class="big alt" id="again">再玩一次</button><button class="big" id="next">下一关</button></div>
 </div></div>
-<div id="turn"><div><svg width="90" height="70" viewBox="0 0 90 70" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="30" height="54" rx="6" opacity=".45"/><rect x="32" y="32" width="54" height="30" rx="6"/><path d="M46 10c12 0 20 5 22 14m-7-5 7 6 6-8"/></svg>请把手机横过来</div></div>
 
+</div>
 <!-- ============ 物理：只管计算，不碰画面。单位 m、kg、s、C，y 向上 ============ -->
 <script id="physics">
 (()=>{
@@ -689,7 +699,9 @@ function scene(mini){
 }
 let dpr=1;
 function resize(){layers.clear();
-  dpr=Math.min(2,devicePixelRatio||1);let w=innerWidth,h=$('#stage').clientHeight||innerHeight;const a=clamp(w/h,4/3,2.3);
+  dpr=Math.min(2,devicePixelRatio||1);const rot=touch&&innerHeight>innerWidth,app=$('#app').style,cl=document.body.classList;
+  let w=rot?innerHeight:innerWidth,h=rot?innerWidth:innerHeight;app.width=w+'px';app.height=h+'px';app.setProperty('--short',innerWidth+'px');app.setProperty('--vh',h+'px');
+  cl.toggle('rot',rot);cl.toggle('narrow',w<=700);cl.toggle('low',h<=430);const a=clamp(w/h,4/3,2.3);
   if(w/h>a)w=h*a;else h=w/a;cv.style.width=w+'px';cv.style.height=h+'px';W=cv.width=Math.round(w*dpr);H=cv.height=Math.round(h*dpr);
 }
 function target(){
@@ -769,7 +781,7 @@ addEventListener('keyup',e=>{if(e.code==='Tab')mapHeld=false;const k=KEY[e.code]
 const release=()=>{input.left=input.right=mapHeld=false;document.querySelectorAll('#touch .on').forEach(b=>b.classList.remove('on'))};
 addEventListener('blur',release);document.addEventListener('visibilitychange',release);
 addEventListener('contextmenu',e=>e.preventDefault());
-const useTouch=()=>{touch=true;document.body.classList.add('touch')};
+const useTouch=()=>{touch=true;document.body.classList.add('touch');resize()};
 if(matchMedia('(hover:none) and (pointer:coarse)').matches)useTouch();
 addEventListener('touchstart',useTouch,{once:true,passive:true});
 for(const b of document.querySelectorAll('#touch button')){const k=b.dataset.k;
