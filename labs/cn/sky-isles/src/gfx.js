@@ -60,6 +60,7 @@ export const phys = (p, o) => enh(new T.MeshPhysicalMaterial(p), o);
 // 自定义着色器（发光体、能量幕等）
 export const raw = (vert, frag, uniforms = {}, p = {}) => new T.ShaderMaterial({ uniforms: shared(uniforms), vertexShader: LIB + vert, fragmentShader: LIB + frag, ...p });
 export const ADD = { blending: T.AdditiveBlending, transparent: true, depthWrite: false };
+export const PRE = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, transparent: true, depthWrite: false };      // 颜色已乘过透明度
 export const ADDP = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, transparent: true, depthWrite: false };
 
 // —— 噪声纹理 ——  全部可平铺

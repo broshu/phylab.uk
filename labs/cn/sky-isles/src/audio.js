@@ -12,7 +12,7 @@ export class Sound {
   }
   async rest() { for (const n of ['dusk', 'night', 'win']) try { this.buf[n] = await this.ctx.decodeAudioData(await (await fetch(`assets/${n}.m4a`)).arrayBuffer()); } catch (e) { console.warn(e); } }
   graph() {
-    const c = this.ctx, G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }; const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 10; lim.attack.value = .003; lim.release.value = .15; lim.connect(c.destination); this.out = G(this.muted ? 0 : 1, lim); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.connect(this.out); this.mg = G(.62, this.lp); this.sg = G(.62, this.out); this.ag = G(.8, this.lp);
+    const c = this.ctx, G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }; const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 10; lim.attack.value = .003; lim.release.value = .15; lim.connect(c.destination); this.out = G(this.muted ? 0 : 1, lim); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.connect(this.out); this.mg = G(.44, this.lp); this.sg = G(1, this.out); this.ag = G(1.9, this.lp);
     const n = c.sampleRate * 1.8, b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < n; i++) { l += (Math.random() * 2 - 1 - l) * .55; d[i] = l * Math.exp(-i / n * 5.5); } } this.rv = c.createConvolver(); this.rv.buffer = b; const rg = G(.30, this.out); this.rv.connect(rg);
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this.nz = nb;
     // 一直响着、只调音量的声音：风、水、滚动、电机、传送带、铜管
@@ -25,7 +25,7 @@ export class Sound {
   // —— 配乐 ——
   play(n, fade = 1.6) { // 换曲：旧的淡出，新的从对应的拍子淡入
     if (this.cur === n || !this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.buf[n]) return; const old = this.src[this.cur]; if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, fade * .4); old.s.stop(t + fade * 2.4); } this.cur = n;
-    const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf[n]; let off = .5; if (n !== 'win') { s.loop = true; s.loopStart = .5; s.loopEnd = .5 + LOOP; if (this.t0) off = .5 + ((t - this.t0) % LOOP); else { this.t0 = t; off = 0; } } else off = 0; g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (n === 'win' ? .05 : fade)); s.connect(g).connect(this.mg); s.start(t, off); this.src[n] = { s, g };
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf[n]; let off = .5; if (n !== 'win') { s.loop = true; s.loopStart = .5; s.loopEnd = .5 + LOOP; if (this.t0) off = .5 + ((t - this.t0) % LOOP); else { this.t0 = t; off = 0; } } else off = 0; g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime({ dusk: .62, win: .85 }[n] || 1, t + (n === 'win' ? .05 : fade)); s.connect(g).connect(this.mg); s.start(t, off); this.src[n] = { s, g };
   }
   start() { this.mode = 'play'; this.wake(); this.won = false; } menu() { this.mode = 'menu'; this.won = false; if (this.cur === 'win' || !this.cur) this.play('day', 1); }
   pause(v) { if (!this.ctx) return; const t = this.ctx.currentTime; this.lp.frequency.setTargetAtTime(v ? 420 : 20000, t, .08); if (v) for (const k in this.am) this.am[k].g.setTargetAtTime(0, t, .05); }
@@ -52,18 +52,18 @@ export class Sound {
   chime(list, gap, v, d = 1.2) { list.forEach((i, k) => { const f = hz(SCALE[i]); this.tone(f, f, d, v, 'sine', k * gap, 1); this.tone(f * 2, f * 2, d * .6, v * .28, 'sine', k * gap, 1); this.tone(f * 4.02, f * 4, d * .16, v * .16, 'sine', k * gap, .6); }); }
   sfx(n, e = {}, w) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return; const it = e.o && e.o.k;
-    if (n === 'jump') { this.noise(420, 1500, .16, .07, 1.1); this.tone(240, 430, .13, .07); }
+    if (n === 'jump') { this.noise(420, 1500, .16, .11, 1.1); this.tone(240, 430, .13, .10); }
     else if (n === 'land') { const v = clamp(e.v / 12); this.tone(150, 55, .10 + .08 * v, .08 + .3 * v); this.noise(900, 260, .08, .06 + .14 * v, .8, 'lowpass'); }
     else if (n === 'lift') { if (it === 'iron') { this.metal(210, .28, .07); this.tone(95, 150, .16, .16); } else { this.tone(330, 660, .16, .10, 'triangle'); this.metal(640, .3, .05); } }
     else if (n === 'drop') this.noise(700, 300, .09, .06);
     else if (n === 'thud') { const v = clamp(e.v / 9, .2, 1), wood = e.o.ground && e.o.ground.mov; if (it === 'iron') { this.tone(110, 40, .24, .55 * v); this.noise(420, 110, .20, .32 * v, .7, 'lowpass'); if (wood) this.tone(180, 95, .16, .24 * v, 'triangle'); else this.metal(165, .4, .08 * v); } else { this.tone(190, 90, .12, .26 * v); this.metal(520, .35, .07 * v); } }
-    else if (n === 'splash') { const v = e.small ? .35 : clamp(.4 + (e.v || 0) * .07); this.noise(500, 2600, .16, .30 * v, .5); this.noise(2600, 500, .7, .22 * v, .6, 'bandpass', .05, .6); for (let i = 0; i < (e.small ? 2 : 6); i++) { const f = 320 + Math.random() * 700; this.tone(f, f * 1.7, .07, .05 * v, 'sine', .12 + Math.random() * .5, .5); } }
+    else if (n === 'splash') { const v = e.small ? .35 : clamp(.4 + (e.v || 0) * .07); this.noise(500, 2600, .16, .55 * v, .5); this.noise(2600, 500, .7, .42 * v, .6, 'bandpass', .05, .6); for (let i = 0; i < (e.small ? 2 : 6); i++) { const f = 320 + Math.random() * 700; this.tone(f, f * 1.7, .07, .05 * v, 'sine', .12 + Math.random() * .5, .5); } }
     else if (n === 'press') { this.tone(160, 90, .14, .3); this.noise(1300, 500, .07, .16, 1.2); this.chime([2, 4], .07, .06, .7); } else if (n === 'release') { this.tone(110, 170, .12, .22); this.noise(700, 1200, .07, .12, 1.2); }
     else if (n === 'lever') { for (let i = 0; i < 3; i++) this.noise(2600, 1700, .025, .22, 2, 'bandpass', i * .05); this.metal(330, .22, .07, .15); this.tone(130, 85, .12, .22, 'sine', .15); }
     else if (n === 'pulse') { this.noise(5200, 1800, .28, .10, 1.2, 'bandpass', 0, .6); this.tone(110, 220, .34, .12, 'sawtooth', 0, .4); this.tone(880, 1760, .22, .05, 'sine', 0, .8); }
-    else if (n === 'clunk') { this.metal(140, .9, .30); this.metal(97, 1.1, .22, .02); this.tone(75, 34, .4, .6); }
+    else if (n === 'clunk') { this.metal(140, .9, .15); this.metal(97, 1.1, .12, .02); this.tone(75, 34, .4, .34); }
     else if (n === 'click') { this.noise(3600, 2000, .03, .30, 1.5); this.metal(720, .5, .10, .02); this.chime([5, 7, 9], .09, .09, 1.4); }
-    else if (n === 'bump') { this.tone(90, 36, .3, .6); this.metal(150, .5, .16); }
+    else if (n === 'bump') { this.tone(90, 36, .3, .36); this.metal(150, .5, .09); }
     else if (n === 'boing') { this.tone(110, 560, .42, .30, 'triangle', 0, .5); this.tone(220, 900, .30, .10, 'sine', .03, .5); }
     else if (n === 'room') { if (e.r) this.chime([0, 3, 5, 8], .11, .075, 2); }
     else if (n === 'win') { this.chime([0, 2, 4, 5, 7, 9, 10], .07, .11, 2.6); this.noise(400, 7000, 1.1, .16, .7, 'bandpass', 0, 1); }

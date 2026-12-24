@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { std, raw, merge, noise3, rng, col, lerp, clamp, sm } from './gfx.js';
 import { Lod } from './lod.js';
-import { ISLES, rimOf, onIsle } from './level.js';
+import { ISLES, TREES, rimOf, onIsle } from './level.js';
 export const V = (x, y, z) => new T.Vector3(x, y, z), N = noise3(11), TAU = Math.PI * 2;
 export const BUMP = `vec3 bump_(vec3 n,float h,float k){vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);det*=(float(gl_FrontFacing)*2.-1.);vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(det)*n-k*g);}
 float tri_(vec3 p,vec3 n,float s,int c){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec4 a=texture(tFbm,p.zy*s)*w.x+texture(tFbm,p.xz*s)*w.y+texture(tFbm,p.xy*s)*w.z;return c==0?a.r:c==1?a.g:a.b;}`;
@@ -50,9 +50,8 @@ export class Land {
     for (const [x, y, z, s, ky, sd] of [[-1, 55, -36, 17, 1.1, 4.1], [2, 56.45, -53, 9.5, 1.3, 6.7], [2, 56.45, -75.5, 9.2, 1.0, 9.2]]) { const m = new T.Mesh(island(sd, { A: 110, rt: 14, rb: 30, D: 1.3 }), rock); m.scale.set(s, s * ky, s); m.position.set(x, y - s * .06, z); m.castShadow = m.receiveShadow = true; this.g.add(m); }
     // 树
     const put = (geo, x, y, z, s, ry, lm) => { const o = new T.Group(), a = new T.Mesh(geo.trunk, bark), b = new T.Mesh(geo.leaf, lm); a.castShadow = b.castShadow = b.receiveShadow = true; o.add(a, b); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); this.g.add(o); };
-    put(big, -9.2, 60, 3.5, 1.05, .4, LF[0]); for (const [x, z, s, c] of [[9.5, 4, 1.15, 1], [10.5, -4.2, 1, 0], [-10.5, -6.5, 1.15, 1], [5, 11.5, 1, 2], [-5.5, 11.5, 1.05, 2]]) put(smallD[(x * 7 & 7) % 3], x, 60, z, s, x, LF[c]);
+    TREES.forEach((L, i) => { for (const [x, z, s, c, b] of L) put(b ? big : smallD[((i ? z * 5 : x * 7) & 7) % 3], x, ISLES[i].y, z, s, b ? .4 : x, LF[c]); });
     for (const [x, z, s, c] of [[-10.5, -26, 1.2, 0], [-11.5, -33, 1.4, 1], [-10, -40, 1.3, 0], [8.8, -29, 1.15, 0], [9.5, -36, 1.3, 1], [8, -43, 1.2, 0], [-5.5, -44, 1.2, 2], [-6, -21, 1.1, 2], [7, -21.5, 1.1, 1]]) put(smallD[(z * 5 & 7) % 3], x, 54.6, z, s, x, LF[c]);
-    for (const [x, z, s, c] of [[-11.6, -80.2, 1.15, 1], [-13.6, -87.2, 1.3, 1], [-12, -95.4, 1.25, 0], [-3.5, -102, 1.2, 1], [15.2, -77.4, 1.15, 1], [18.2, -84.6, 1.1, 2]]) put(smallD[(z * 5 & 7) % 3], x, 37.4, z, s, x, LF[c]);
     // 草和花
     this.grass(avoid);
     // 远处的岛
