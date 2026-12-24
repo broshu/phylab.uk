@@ -50,8 +50,8 @@ h1{font:400 clamp(54px,16.5cqh,176px)/1.12 var(--t);letter-spacing:.06em;margin:
 #combo{display:block;font:500 clamp(11px,1.8cqh,17px) var(--f);opacity:.75;height:1.3em;letter-spacing:.1em}#combo:not(:empty)::after{content:' 连击'}
 #bPause{position:absolute;right:max(2.4cqw,var(--sr));top:max(2.6cqh,var(--st));width:2.4em;height:2.4em;pointer-events:auto;opacity:.75}#bPause svg{display:block;margin:auto}
 #bar{position:absolute;left:0;right:0;top:0;height:3px;background:#fff1}#bar i{display:block;height:100%;transform-origin:0 0;transform:scaleX(0);background:linear-gradient(90deg,var(--gold),#fff);box-shadow:0 0 10px var(--gold)}
-#act{position:absolute;left:max(7cqw,var(--sl));top:36cqh;opacity:0;display:flex;align-items:center;gap:.5em;font:400 clamp(40px,12cqh,128px)/1 var(--t)}
-#act b{font-weight:400;opacity:.32;font-size:1.65em}#act span{letter-spacing:.16em}#act.go{animation:act 4.2s both}
+#act{position:absolute;left:max(7cqw,var(--sl));top:36cqh;opacity:0;display:flex;align-items:center;gap:.5em;font:400 clamp(40px,12cqh,128px)/1 var(--t);text-shadow:0 0 .4em #000b,0 .02em .10em #000c}
+#act b{font-weight:400;opacity:.45;font-size:1.65em}#act span{letter-spacing:.16em}#act.go{animation:act 4.2s both}
 @keyframes act{0%{opacity:0;transform:translateX(-3cqw);filter:blur(12px)}14%{opacity:1;transform:none;filter:none}76%{opacity:1;transform:translateX(.8cqw)}100%{opacity:0;transform:translateX(3cqw);filter:blur(8px)}}
 #hint{position:absolute;left:0;right:0;top:20cqh;display:flex;justify-content:center;align-items:center;gap:.8em;font-size:clamp(18px,4cqh,40px);font-weight:600;letter-spacing:.14em;opacity:0;transform:translateY(1.5cqh)}#hint.on{opacity:1;transform:none;transition:.4s}
 #hint kbd{font-size:.82em;letter-spacing:.04em;background:#0b0d18a8}

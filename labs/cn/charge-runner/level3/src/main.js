@@ -131,9 +131,10 @@ addEventListener('resize', resize);
 // 不看浏览器的帧间隔：省电模式、窗口被挡住时帧间隔会变长，但显卡并不忙，降画质没有用
 const gl = R.getContext(), px4 = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4), FIX = +qs.get('scale') || 0;
 const perf = { a: 3, c: 5, k: 1, lat: [], n: 0, hold: 0, back: 3, up: false };      // 一帧 ≈ a + c × 百万像素（毫秒）；k 是运行中的修正
-function fit() { const q = Q[qn], full = canvas.width * canvas.height / 1e6, s = FIX || clamp(Math.sqrt(perf.k * Math.max(.25, q.ms - perf.a) / perf.c / full), .38, q.s); if (Math.abs(s - post.scale) > .015 || post.dirty) { post.scale = s; post.dirty = false; post.alloc(); } }
+const mpx = () => canvas.width * canvas.height / 1e6, model = () => Math.max(.25, Q[qn].ms - perf.a) / perf.c;      // 画面总像素；按实测画得起的像素（百万）
+function fit() { const q = Q[qn], s = FIX || clamp(Math.sqrt(perf.k * model() / mpx()), .38, q.s); if (Math.abs(s - post.scale) > .015 || post.dirty) { post.scale = s; post.dirty = false; post.alloc(); } }
 async function calibrate(tick) {
-  if (FIX) return; const full = canvas.width * canvas.height / 1e6, t0 = performance.now(), B = [1, 30, 60, 100, 186, 262, 318]; let worst = 0, at = 1, n = 0; const set = s => { post.scale = s; post.alloc(); return full * s * s; };
+  if (FIX) return; const full = mpx(), t0 = performance.now(), B = [1, 30, 60, 100, 186, 262, 318]; let worst = 0, at = 1, n = 0; const set = s => { post.scale = s; post.alloc(); return full * s * s; };
   const cost = q => { g = resume(course, q); b = q; C.init = false; tickWorld(.016, { cut: true }); draw(true); done(); let m = 1e9; for (let i = 0; i < 4; i++) { const t = performance.now(); draw(false); done(); m = Math.min(m, performance.now() - t); } return m; };
   const s0 = Math.min(.5, Math.sqrt(1 / full)), p0 = set(s0); for (const q of B) { const m = cost(q); if (m > worst) { worst = m; at = q; } await tick(.9 + .1 * ++n / (B.length + 1)); if (m > 120 || performance.now() - t0 > 8000) break; }
   if (worst < 70) { const p1 = set(Math.min(1, s0 * 1.7)), m1 = cost(at); perf.c = Math.max(.4, (m1 - worst) / (p1 - p0)); perf.a = Math.max(.5, worst - perf.c * p0); } else { perf.a = 0; perf.c = worst / p0; } perf.t = Math.round(performance.now() - t0); post.dirty = true; fit(); await tick(1);
@@ -142,9 +143,9 @@ function probe() { // 从提交到画完要多久
   const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; gl.flush(); const t0 = performance.now(), poll = () => { const d = performance.now() - t0; if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED || d > 400) { gl.deleteSync(s); perf.lat.push(d); } else setTimeout(poll, 1); }; setTimeout(poll, 1);
 }
 function adapt() {
-  if (FIX || document.hidden) return; if (++perf.n % 12 === 0) probe(); if (perf.lat.length < 5) return; const L = perf.ms = perf.lat.sort((x, y) => x - y)[2], q = Q[qn]; perf.lat = []; perf.hold--;
-  if (L > 18) { if (perf.up) perf.back = Math.min(40, perf.back * 2); perf.up = false; if (post.scale > .39) { perf.k *= clamp(14 / L, .7, .92); perf.hold = perf.back; fit(); } }
-  else if (L < 10 && post.scale < q.s - .02 && perf.hold <= 0) { perf.k *= 1.12; perf.up = true; perf.hold = 3; fit(); } else if (perf.hold <= 0) perf.up = false;
+  if (FIX || document.hidden) return; if (++perf.n % 12 === 0) probe(); if (perf.lat.length < 5) return; const L = perf.ms = perf.lat.sort((x, y) => x - y)[2], q = Q[qn], by = f => { perf.k = post.scale ** 2 * mpx() / model() * f; fit(); }; perf.lat = []; perf.hold--;
+  if (L > 18) { if (perf.up) perf.back = Math.min(40, perf.back * 2); perf.up = false; if (post.scale > .39) { by(clamp(14 / L, .7, .92)); perf.hold = perf.back; } }
+  else if (L < 10 && post.scale < q.s - .02 && perf.hold <= 0) { by(L < 5 ? 1.35 : 1.15); perf.up = true; perf.hold = 2; } else if (perf.hold <= 0) perf.up = false;
 }
 function loop(now) {
   requestAnimationFrame(loop); const ms = now - last, dt = Math.min(.05, ms / 1000); last = now; if (paused) return; gamepad();
@@ -161,5 +162,5 @@ async function boot() {
 const line = q => course.line[clamp(Math.round(q / .125), 0, course.line.length - 1)];
 if (TEST) window.L3 = { T, U, R, C, post, scene, cam, course, hero, orbit, V, async load() { resize(); await load(async () => { }); }, set state(v) { state = v; }, info: () => R.info.render, shot(q, o = {}) { // 直接跳到某一拍画一张
   state = o.menu ? 'menu' : 'play'; document.body.dataset.s = o.ui || 'shot'; $('#load')?.remove(); g = create(course, q); post.first = true; C.init = false; C.fade = 0; const n = 26, dt = 1 / 30; for (let i = n; i >= 0; i--) { b = Math.max(0, q - i * dt / SPB); const e = line(b), e0 = line(b - .125); g.x = e.x; g.vx = (e.x - e0.x) / (.125 * SPB); g.h = e.h; g.vh = (e.h - e0.h) / (.125 * SPB); g.q = e.q; g.side = e.side; g.ground = e.h < .01 || e.h >= TOP - .01; g.b = b; tickWorld(dt, { cut: i === n, time: b * SPB + 20 }); if (i === 1) { cam.updateMatrixWorld(); post.pvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); post.first = false; } }
-  if (o.cam) { const c = orbit(...o.cam); cam.fov = o.fov || 56; cam.position.copy(c.pos); cam.up.copy(c.up); cam.lookAt(c.tgt); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uCam.value.copy(cam.position); post.first = true; } const t = performance.now(); draw(!!o.cam); return Math.round(performance.now() - t); } };
+  if (o.cam) { const c = orbit(...o.cam); cam.fov = o.fov || 56; cam.position.copy(c.pos); cam.up.copy(c.up); cam.lookAt(c.tgt); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uCam.value.copy(cam.position); post.first = true; } if (o.ui === 'play') { hud = {}; if (o.touch) useTouch(); hudUp(); } const t = performance.now(); draw(!!o.cam); return Math.round(performance.now() - t); } };
 else { window.L3 = { snapshot: () => draw(), get g() { return g; }, get b() { return b; }, get state() { return state; }, get ended() { return ended; }, post, perf, start, press, inp, snd, course }; boot().catch(e => { console.error(e); $('#load p').textContent = '这台设备打不开第三关'; }); }
