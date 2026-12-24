@@ -12,15 +12,16 @@ import { Storm } from './storm.js';
 import { Whale } from './whale.js';
 import { Fx } from './fx.js';
 import { Sound } from './audio.js';
+import { pickAll } from './lod.js';
 
 const $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), TEST = qs.has('test'), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), D = Math.PI / 180;
 const canvas = $('#c'); if (!window.WebGL2RenderingContext) $('#load p').textContent = '这台设备打不开第三关';
 const R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.autoClear = false; R.setPixelRatio(1);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1.6, .25, 15000), post = new Post(R), snd = new Sound();
-const sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .06; const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 10; sc.far = 420; scene.add(sun, sun.target);
+const sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0007; sun.shadow.normalBias = .09; const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 10; sc.far = 420; scene.add(sun, sun.target);
 const course = build(); let sky, hero, track, fx, g, b = 0, mods = [], auto = false, bot = null;
-const fA = frame(0), fB = frame(0), fC = frame(0), cp = V(), ct = V(), cu = V(0, 1, 0), C = { init: false, fov: 70, shake: 0, hit: 0, glitch: 0, fade: 0, fadeC: V(0, 0, 0), t: 0, end: 0 };
+const fA = frame(0), fB = frame(0), fC = frame(0), cp = V(), ct = V(), cu = V(0, 1, 0), C = { n: 0, init: false, fov: 70, shake: 0, hit: 0, glitch: 0, fade: 0, fadeC: V(0, 0, 0), t: 0, end: 0 };
 const vec = (f, x, h, d = 0) => V(f.p[0] + f.r[0] * x + f.u[0] * h + f.f[0] * d, f.p[1] + f.r[1] * x + f.u[1] * h + f.f[1] * d, f.p[2] + f.r[2] * x + f.u[2] * h + f.f[2] * d);
 
 export async function load(tick) {
@@ -30,7 +31,7 @@ export async function load(tick) {
 }
 async function warm(tick) { // 把所有东西画一遍，提前编译着色器、上传模型，正式玩的时候才不会卡
   const vis = []; g = create(course, 0); b = 0; tickWorld(.016, { cut: true }); scene.traverse(o => { if (!o.visible) { vis.push(o); o.visible = true; } }); const cull = []; scene.traverse(o => { if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
-  try { await Promise.race([R.compileAsync(scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn(e); } await tick(.90); const s = post.scale; post.scale = .12; post.alloc(); draw(true); await tick(.96); draw(true); post.scale = s; post.alloc(); vis.forEach(o => o.visible = false); cull.forEach(o => o.frustumCulled = true); await tick(1);
+  try { await Promise.race([R.compileAsync(scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn(e); } await tick(.84); const s = post.scale; post.scale = .12; post.alloc(); draw(true); await tick(.87); draw(true); done(); post.scale = s; post.alloc(); vis.forEach(o => o.visible = false); cull.forEach(o => o.frustumCulled = true); await tick(.9);
 }
 // 围着主角转的镜头：th=0 在正后方，90° 在右侧，180° 在正前方
 const orbit = (th, ph, r, x = 0, y = 1.0, hh = 0) => { const s = sAt(b); safeFrame(s, b, fC); const H = vec(fC, g.x, g.h + .9), Fw = V(...fC.f), Rt = V(...fC.r), Up = V(...fC.u); const c = Math.cos(ph * D) * r, pos = H.clone().addScaledVector(Rt, Math.sin(th * D) * c).addScaledVector(Fw, -Math.cos(th * D) * c).addScaledVector(Up, Math.sin(ph * D) * r); const side = V().crossVectors(H.clone().sub(pos), Up).normalize(); return { pos, tgt: H.clone().addScaledVector(side, x).addScaledVector(Up, y - 1 + hh), up: Up }; };
@@ -58,7 +59,7 @@ export function tickWorld(dt, o = {}) { // 根据 b 和 g 更新画面里的一�
   U.uCoreP.value.set(...CORE); const env = sky.env(b); if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = .55;
   hero.update(g, b, dt, m.t, { floor: m.floor, land: evL.land || 0, launch: evL.launch, sign: b < 8 || b > 312 ? 0 : 1, cheer: b > 313 ? sm(313, 315, b) * (.4 + .6 * Math.max(0, Math.sin(C.t * 1.2))) : 0, wind: b < 6 ? .35 + .1 * b : b > 312 ? .7 : 1.1, deck: b > 8.6 && !holeAt(course, b), yaw: b > 312 ? -.5 * sm(320, 330, b) : 0 }); evL = {}; camera(dt, o.cut); U.uCam.value.copy(cam.position);
   sun.color.copy(U.uSunC.value); sun.intensity = 1.05; const c = vec(fC, 0, 0, 22); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(U.uSun.value, 210); sun.target.updateMatrixWorld();
-  track.update(b, g, hero.head); for (const q of mods) q.update(b, dt, g, cam);
+  track.update(b, g, hero.head); for (const q of mods) q.update(b, dt, g, cam); if (o.cut || ++C.n % 2 === 0) pickAll(cam);
   const F = post.F; C.hit = Math.max(0, C.hit - dt * 2.4); C.glitch = Math.max(0, C.glitch - dt * 1.6); F.uHit.value = C.hit; F.uGlitch.value = C.glitch; const v = mpb(b) / SPB; F.uCA.value = .0035 + .006 * sm(45, 80, v); F.uRad.value = .9 * sm(48, 82, v) + (b > 306 && b < 312 ? 1.6 * sm(308, 312, b) : 0); F.uSat.value = state === 'dead' ? .25 : 1.0;
   const w = b < 312 ? sm(310.4, 311.95, b) : 1 - sm(312.2, 315, b); C.white = b > 300 ? w * w : 0; F.uFade.value.set(lerp(C.fadeC.x, 1, C.white), lerp(C.fadeC.y, .97, C.white), lerp(C.fadeC.z, .88, C.white), Math.max(C.white, C.fade));
 }
@@ -115,32 +116,47 @@ for (const e of document.querySelectorAll('#touch button')) { const k = e.datase
 let pad = null, pb = []; const rumble = (k, ms) => { try { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: k, weakMagnitude: k * .7 }); } catch { } if (touch && k > .5) navigator.vibrate?.(ms * .25); };
 function gamepad() { pad = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected); if (!pad) return; const B = pad.buttons.map(x => x.pressed), dn = i => B[i] && !pb[i], ax = Math.abs(pad.axes[0]) > .16 ? pad.axes[0] : 0, m = state === 'play' ? modeAt(course, b).t : ''; if (state === 'play' && !auto) { inp.ax = ax || (B[14] ? -1 : B[15] ? 1 : 0); if (m === 'fly' && Math.abs(inp.ax) > .5) flip(g, Math.sign(inp.ax)); if (dn(0)) press('jump'); if (dn(1) || dn(2) || dn(4) || dn(5) || dn(7)) press('act'); if (dn(9)) pause(!paused); } else if (dn(0) || dn(9)) { if (state === 'menu') begin(); else if (ended) begin(); } pb = B; }
 function mute() { snd.mute(!snd.muted); $('#bSnd').setAttribute('aria-pressed', !snd.muted); $('#bSnd').textContent = snd.muted ? '声音 关' : '声音 开'; }
-const Q = { 极致: [1, 2, 2.5], 高: [.8, 1.5, 3], 流畅: [.55, 1, 3.5] }; let qn = Object.keys(Q)[+qs.get('q') || 0] || '极致';
-function quality(n) { qn = n; const [s, , c] = Q[n]; post.scale = s; post.cloudDiv = c; perf.a = []; perf.back = 4; $('#bQ').textContent = '画质 ' + n; resize(); }
+// 画质档：s 最大比例，d 像素密度上限，ms 每帧预算（毫秒），c 体积云的宽度
+const Q = { 极致: { s: 1, d: 2, ms: 12.5, c: 680 }, 高: { s: .85, d: 1.5, ms: 9, c: 540 }, 流畅: { s: .7, d: 1.25, ms: 6, c: 400 } }; let qn = Object.keys(Q)[+qs.get('q') || 0] || '极致';
+function quality(n) { qn = n; post.cloudW = Q[n].c; perf.k = 1; perf.back = 3; perf.lat = []; $('#bQ').textContent = '画质 ' + n; resize(); }
 const begin = async () => { snd.ctx?.resume?.(); snd.sfx('ui'); start(0); };
 $('#go').onclick = begin; $('#again').onclick = begin; $('#demo').onclick = () => { snd.ctx?.resume?.(); start(0, true); }; $('#resume').onclick = () => pause(false); $('#restart').onclick = () => { paused = false; document.body.classList.remove('paused'); begin(); }; for (const e of document.querySelectorAll('.home')) e.onclick = () => ended || paused ? menu() : location.assign('../'); $('#bSnd').onclick = e => { mute(); e.currentTarget.blur(); }; $('#bQ').onclick = e => { const k = Object.keys(Q); quality(k[(k.indexOf(qn) + 1) % 3]); e.currentTarget.blur(); }; const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => { }); if (!document.documentElement.requestFullscreen) $('#bFull').hidden = true; $('#bFull').onclick = e => { full(); e.currentTarget.blur(); }; document.addEventListener('fullscreenchange', () => { $('#bFull').textContent = document.fullscreenElement ? '退出全屏' : '全屏'; });
 $('#bPause').onclick = e => { e.currentTarget.blur(); auto ? menu() : pause(true); };
 function resize() {
-  const W = innerWidth, H = innerHeight, rot = touch && H > W, w = rot ? H : W, h = rot ? W : H, a = $('#app').style; a.width = w + 'px'; a.height = h + 'px'; a.setProperty('--short', W + 'px'); document.body.classList.toggle('rot', rot); document.body.classList.toggle('low', h <= 460); const d = Math.min(devicePixelRatio || 1, Q[qn][1], Math.sqrt(5.6e6 / (w * h))); R.setSize(Math.round(w * d), Math.round(h * d), false); cam.aspect = w / h; post.size(Math.round(w * d), Math.round(h * d));
+  const W = innerWidth, H = innerHeight, rot = touch && H > W, w = rot ? H : W, h = rot ? W : H, a = $('#app').style; a.width = w + 'px'; a.height = h + 'px'; a.setProperty('--short', W + 'px'); document.body.classList.toggle('rot', rot); document.body.classList.toggle('low', h <= 460); const d = Math.min(devicePixelRatio || 1, Q[qn].d, Math.sqrt(5.6e6 / (w * h))); R.setSize(Math.round(w * d), Math.round(h * d), false); cam.aspect = w / h; post.samples = d >= 1.4 ? 2 : 4; post.W = canvas.width; post.H = canvas.height; post.dirty = true; fit();
 }
 addEventListener('resize', resize);
-// 自动调节分辨率，尽量保持流畅
-const perf = { a: [], hold: 4, back: 4, up: false }; function adapt(ms) { // 每 40 帧看一次中位数：慢了就降，稳了再慢慢试着升回去；升完又变慢就把等待时间翻倍
-  if (ms > 250) return; perf.a.push(ms); if (perf.a.length < 40) return; const a = perf.a.sort((x, y) => x - y)[20]; perf.a = []; perf.ms = a; const mx = Q[qn][0], set = s => { post.scale = s; post.cloudDiv = clamp(Q[qn][2] + (mx - s) * 2.2, 2, 4.2); post.alloc(); };
-  if (a > 19.5) { if (perf.up) { perf.back = Math.min(64, perf.back * 2); perf.up = false; } if (post.scale > .42) set(Math.max(.42, post.scale * clamp(16.5 / a, .72, .94))); perf.hold = perf.back; }
-  else if (post.scale < mx && --perf.hold <= 0) { set(Math.min(mx, post.scale * 1.09)); perf.up = true; perf.hold = 3; } else if (perf.hold <= 0) perf.up = false;
+// —— 画质 ——
+// 载入时在各幕最重的场面实测画一帧要多久，算出这台设备画得起多少像素；玩的时候再按显卡真正画完一帧的时间微调。
+// 不看浏览器的帧间隔：省电模式、窗口被挡住时帧间隔会变长，但显卡并不忙，降画质没有用
+const gl = R.getContext(), px4 = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4), FIX = +qs.get('scale') || 0;
+const perf = { a: 3, c: 5, k: 1, lat: [], n: 0, hold: 0, back: 3, up: false };      // 一帧 ≈ a + c × 百万像素（毫秒）；k 是运行中的修正
+function fit() { const q = Q[qn], full = canvas.width * canvas.height / 1e6, s = FIX || clamp(Math.sqrt(perf.k * Math.max(.25, q.ms - perf.a) / perf.c / full), .38, q.s); if (Math.abs(s - post.scale) > .015 || post.dirty) { post.scale = s; post.dirty = false; post.alloc(); } }
+async function calibrate(tick) {
+  if (FIX) return; const full = canvas.width * canvas.height / 1e6, t0 = performance.now(), B = [1, 30, 60, 100, 186, 262, 318]; let worst = 0, at = 1, n = 0; const set = s => { post.scale = s; post.alloc(); return full * s * s; };
+  const cost = q => { g = resume(course, q); b = q; C.init = false; tickWorld(.016, { cut: true }); draw(true); done(); let m = 1e9; for (let i = 0; i < 4; i++) { const t = performance.now(); draw(false); done(); m = Math.min(m, performance.now() - t); } return m; };
+  const s0 = Math.min(.5, Math.sqrt(1 / full)), p0 = set(s0); for (const q of B) { const m = cost(q); if (m > worst) { worst = m; at = q; } await tick(.9 + .1 * ++n / (B.length + 1)); if (m > 120 || performance.now() - t0 > 8000) break; }
+  if (worst < 70) { const p1 = set(Math.min(1, s0 * 1.7)), m1 = cost(at); perf.c = Math.max(.4, (m1 - worst) / (p1 - p0)); perf.a = Math.max(.5, worst - perf.c * p0); } else { perf.a = 0; perf.c = worst / p0; } perf.t = Math.round(performance.now() - t0); post.dirty = true; fit(); await tick(1);
+}
+function probe() { // 从提交到画完要多久
+  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; gl.flush(); const t0 = performance.now(), poll = () => { const d = performance.now() - t0; if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED || d > 400) { gl.deleteSync(s); perf.lat.push(d); } else setTimeout(poll, 1); }; setTimeout(poll, 1);
+}
+function adapt() {
+  if (FIX || document.hidden) return; if (++perf.n % 12 === 0) probe(); if (perf.lat.length < 5) return; const L = perf.ms = perf.lat.sort((x, y) => x - y)[2], q = Q[qn]; perf.lat = []; perf.hold--;
+  if (L > 18) { if (perf.up) perf.back = Math.min(40, perf.back * 2); perf.up = false; if (post.scale > .39) { perf.k *= clamp(14 / L, .7, .92); perf.hold = perf.back; fit(); } }
+  else if (L < 10 && post.scale < q.s - .02 && perf.hold <= 0) { perf.k *= 1.12; perf.up = true; perf.hold = 3; fit(); } else if (perf.hold <= 0) perf.up = false;
 }
 function loop(now) {
   requestAnimationFrame(loop); const ms = now - last, dt = Math.min(.05, ms / 1000); last = now; if (paused) return; gamepad();
   if (state === 'play') { let nb = snd.beat(); if (nb > b + 1) nb = b + 1; if (ended && nb > 512) { snd.running = false; } b = Math.max(b, nb); if (g.b < b) { if (auto) { while (g.b + .009 < b && !g.dead) { bot.drive(g, inp); step(g, inp); } } else { if (g.jq !== undefined && b - g.jq < .28 && jump(g)) g.jq = undefined; advance(g, b, inp); } } onEvents(); if (state === 'play') { hudUp(); if (b > 335 && !ended) finish(); if (ended) C.end = Math.min(1, C.end + dt * .5); } }
   else if (state === 'dead') { deadT += dt; b += dt / SPB * Math.max(.04, .5 - deadT * .5); C.fade = sm(.7, 1.15, deadT); if (deadT > 1.2) { snd.sfx('rewind'); rewind(); } }
-  tickWorld(dt); if (state !== 'dead') C.fade = Math.max(0, C.fade - dt * 2.5); draw(); adapt(ms);
+  tickWorld(dt); if (state !== 'dead') C.fade = Math.max(0, C.fade - dt * 2.5); draw(); adapt();
 }
 // 显卡撑不住、画面被系统收回时，自动降一档画质重新载入
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const k = Object.keys(Q).indexOf(qn) + 1; if (k < 3) location.replace('?q=' + k); else { document.body.dataset.s = 'load'; $('#load p').textContent = '这台设备打不开第三关'; } });
 async function boot() {
   quality(qn); const bar = $('#load i'), pc = $('#load b'), prog = [0, 0], show = () => { const p = prog[0] * .72 + prog[1] * .28; bar.style.transform = `scaleX(${p})`; pc.textContent = Math.round(p * 100); }, tick = async p => { prog[0] = p; show(); await new Promise(r => setTimeout(r)); }; const mus = snd.load(p => { prog[1] = p; show(); });
-  await tick(.01); await load(tick); await warm(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); requestAnimationFrame(loop); if (qs.has('auto')) start(+qs.get('auto') || 0, true);
+  await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); requestAnimationFrame(loop); if (qs.has('auto')) start(+qs.get('auto') || 0, true);
 }
 const line = q => course.line[clamp(Math.round(q / .125), 0, course.line.length - 1)];
 if (TEST) window.L3 = { T, U, R, C, post, scene, cam, course, hero, orbit, V, async load() { resize(); await load(async () => { }); }, set state(v) { state = v; }, info: () => R.info.render, shot(q, o = {}) { // 直接跳到某一拍画一张

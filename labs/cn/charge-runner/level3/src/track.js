@@ -3,6 +3,7 @@ import * as T from 'three';
 import { U, std, phys, raw, merge, col, qcol, RED, BLUE, AMBER, GOLD, ADDP, ADD, rng, clamp } from './gfx.js';
 import { frame, sAt, beatAt, world } from './path.js';
 import { HC } from './sim.js';
+import { Lod } from './lod.js';
 const V = (x, y, z) => new T.Vector3(x, y, z);
 export function basis(b, x = 0, h = 0, flip = 1, out = new T.Matrix4(), sc = 1) { // 赛道坐标处的摆放矩阵；flip=-1 是倒影
   const f = frame(sAt(b)), p = f.p, r = f.r, u = f.u, w = f.f; return out.set(r[0] * sc, u[0] * flip * sc, -w[0] * sc, p[0] + r[0] * x + u[0] * h * flip, r[1] * sc, u[1] * flip * sc, -w[1] * sc, p[1] + r[1] * x + u[1] * h * flip, r[2] * sc, u[2] * flip * sc, -w[2] * sc, p[2] + r[2] * x + u[2] * h * flip, 0, 0, 0, 1);
@@ -72,7 +73,7 @@ export class Track {
     const on = 'float on=smoothstep(iB.x-13.,iB.x-11.5,uBeat);';
     const fm = std({ color: col('#2a2f3a'), roughness: .35, metalness: .9 }, { key: 'gf', vpars: 'attribute vec3 iC;attribute vec2 iB;attribute float aG;varying vec3 vC;varying float vG,vK;', vert: on + 'transformed.y=mix(-2.2,transformed.y,on);vC=iC;vG=aG;vK=exp(-max(uBeat-iB.x,0.)*4.)*step(iB.x,uBeat)*5.;', fpars: 'varying vec3 vC;varying float vG,vK;', color: 'xE=vC*vG*(3.6+1.6*uPulse+vK*3.);diffuseColor.rgb*=1.-.9*vG;' });
     const M = G.map(o => { const w = (o.x1 - o.x0) / 12, m = basis(o.b, (o.x0 + o.x1) / 2, 0); return m.multiply(new T.Matrix4().makeScale(w, 1, 1)); }), M2 = G.map(o => { const w = (o.x1 - o.x0) / 12, m = basis(o.b, (o.x0 + o.x1) / 2, 0, -1); return m.multiply(new T.Matrix4().makeScale(w, 1, 1)); });
-    const f = inst(fg, fm, n, { iC, iB }); M.forEach((m, i) => f.setMatrixAt(i, m)); f.castShadow = true; this.g.add(f);
+    const f = inst(fg, fm, n, { iC, iB }); M.forEach((m, i) => f.setMatrixAt(i, m)); f.castShadow = true; this.g.add(f); new Lod(f, { keep: 40, far: 900 });
     // 能量幕
     const vs = `attribute vec3 iC;attribute vec2 iB;varying vec3 vC,vWP;varying vec2 vU;varying float vO,vD,vH;void main(){vU=uv;vC=iC;vH=iB.y;vO=smoothstep(iB.x-12.,iB.x-10.6,uBeat);vD=max(uBeat-iB.x,0.);vec3 p=position;p.y*=vO;vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
     const fs = m => `varying vec3 vC,vWP;varying vec2 vU;varying float vO,vD,vH;

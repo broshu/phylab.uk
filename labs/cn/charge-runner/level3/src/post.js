@@ -9,7 +9,10 @@ const pass = (fs, u, d) => new T.ShaderMaterial({ vertexShader: VS, fragmentShad
 const V = v => ({ value: v });
 export class Post {
   constructor(r) {
-    this.r = r; this.scale = 1; this.cloudDiv = 2.5; this.q = 1;
+    this.r = r; this.scale = 1; this.cloudW = 680; this.samples = 4;       // cloudW：体积云按这个宽度画，再放大合成
+    // HDR 画面用 32 位格式（11+11+10），比 64 位省一半读写；设备不支持就退回 64 位
+    const gl = r.getContext(); let ok = !!gl.getExtension('EXT_color_buffer_float'); if (ok) { const s = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES); ok = !!s && s.length > 0 && s[0] >= 2; }
+    this.hdr = ok ? { type: T.UnsignedInt101111Type, format: T.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: T.HalfFloatType };
     const M = { uIVP: V(new T.Matrix4()), uPVP: V(new T.Matrix4()), uNF: V(new T.Vector2()), tDepth: V(null), uRes: V(new T.Vector2()), uCRes: V(new T.Vector2()) }; this.M = M;
     const DEP = `uniform sampler2D tDepth;uniform mat4 uIVP;uniform vec2 uNF;vec3 wpos(vec2 uv,float z){vec4 p=uIVP*vec4(uv*2.-1.,z*2.-1.,1.);return p.xyz/p.w;}`;
     // —— 体积云海 ——
@@ -78,7 +81,7 @@ export class Post {
         a/=w;vec3 o=c.rgb*a.a+a.rgb;o+=uSunC*texture(tRays,vUv).r*uRay;gl_FragColor=vec4(o,1.);}`, shared({ ...M, tCol: V(null), tCloud: V(null), tRays: V(null), uRay: V(0) }));
     // —— 运动模糊（只糊远处，主角保持清楚）——
     this.mb = pass(DEP + `uniform sampler2D tCol;uniform mat4 uPVP;uniform float uK,uHD;float ln(float z){return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));}
-      void main(){float z=texture(tDepth,vUv).r;vec3 p=wpos(vUv,min(z,.99995));vec4 q=uPVP*vec4(p,1.);vec2 v=vUv-(q.xy/q.w*.5+.5);float L=length(v);v*=min(1.,.045/max(L,1e-5))*uK*smoothstep(uHD+1.,uHD+9.,ln(z));vec3 a=texture(tCol,vUv).rgb;float w=1.;float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+      void main(){float z=texture(tDepth,vUv).r;vec3 p=wpos(vUv,min(z,.99995));vec4 q=uPVP*vec4(p,1.);vec2 v=vUv-(q.xy/q.w*.5+.5);float L=length(v);v*=min(1.,.045/max(L,1e-5))*uK*smoothstep(uHD+1.,uHD+9.,ln(z));vec3 a=texture(tCol,vUv).rgb;if(length(v*vec2(textureSize(tCol,0)))<.7){gl_FragColor=vec4(a,1.);return;}float w=1.;float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
         for(int i=-5;i<=5;i++){if(i==0)continue;vec2 u=vUv+v*(float(i)+j)/10.;float zz=ln(textureLod(tDepth,u,0.).r);float k=smoothstep(uHD+.5,uHD+4.,zz);a+=min(textureLod(tCol,u,0.).rgb,vec3(40.))*k;w+=k;}gl_FragColor=vec4(a/w,1.);}`, { ...M, tCol: V(null), uK: V(1), uHD: V(8) });
     // —— 泛光 ——
     this.dn = pass(`uniform sampler2D t;uniform vec2 px;uniform float first;vec3 S(float x,float y){vec3 c=min(textureLod(t,vUv+px*vec2(x,y),0.).rgb,vec3(60.));return c;}float K(vec3 c){return 1./(1.+max(c.r,max(c.g,c.b))*.6);}
@@ -118,9 +121,9 @@ export class Post {
     const W = Math.max(16, Math.round(this.W * this.scale)), H = Math.max(16, Math.round(this.H * this.scale)); this.w = W; this.h = H;
     for (const k of ['main', 'cl', 'ry', 'a', 'b', 'ld']) this[k]?.dispose(); this.bl?.forEach(t => t.dispose()); this.bu?.forEach(t => t.dispose());
     const o = { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: false }, rt = (w, h, p) => new T.WebGLRenderTarget(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), { ...o, ...p });
-    const dt = new T.DepthTexture(W, H, T.UnsignedIntType); this.main = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: 4, depthTexture: dt, depthBuffer: true });
-    const n = { minFilter: T.NearestFilter, magFilter: T.NearestFilter }; this.cl = rt(W / this.cloudDiv, H / this.cloudDiv, n); this.ry = rt(W / 4, H / 4); this.a = rt(W, H); this.b = rt(W, H); this.ld = rt(W, H, { type: T.UnsignedByteType });
-    this.bl = []; this.bu = []; let x = W, y = H; for (let i = 0; i < 7; i++) { x /= 2; y /= 2; if (Math.min(x, y) < 4) break; this.bl.push(rt(x, y)); this.bu.push(rt(x, y)); }
+    const dt = new T.DepthTexture(W, H, T.UnsignedIntType); this.main = new T.WebGLRenderTarget(W, H, { ...this.hdr, samples: this.samples, depthTexture: dt, depthBuffer: true });
+    const n = { minFilter: T.NearestFilter, magFilter: T.NearestFilter }; const cd = clamp(W / this.cloudW, 1.5, 6); this.cl = rt(W / cd, H / cd, n); this.ry = rt(W / 4, H / 4); this.a = rt(W, H, this.hdr); this.b = rt(W, H, this.hdr); this.ld = rt(W, H, { type: T.UnsignedByteType });
+    this.bl = []; this.bu = []; let x = W, y = H; for (let i = 0; i < 7; i++) { x /= 2; y /= 2; if (Math.min(x, y) < 4) break; this.bl.push(rt(x, y, this.hdr)); this.bu.push(rt(x, y, this.hdr)); }
     this.M.uRes.value.set(W, H); this.M.uCRes.value.set(this.cl.width, this.cl.height); this.F.uAsp.value = W / H;
   }
   run(m, target) { quad.material = m; this.r.setRenderTarget(target); this.r.render(scn, cam); }
