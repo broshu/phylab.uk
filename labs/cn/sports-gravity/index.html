@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>球场上的引力：三维势能面</title>
+<style>
+:root{--ink:#f2f5fa;--mut:#a9b5c8;--pan:rgba(12,19,34,.82);--ln:rgba(255,255,255,.16);--on:#ffc42e}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#080c15;color:var(--ink);font:16px/1.3 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#c:active{cursor:grabbing}
+button{appearance:none;border:1px solid var(--ln);background:rgba(255,255,255,.07);color:var(--ink);font:inherit;padding:0 14px;min-height:44px;border-radius:9px;cursor:pointer;white-space:nowrap}
+button:hover{background:rgba(255,255,255,.15)}button[aria-pressed=true]{background:var(--on);color:#1d1600;border-color:var(--on);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.bar{position:fixed;left:50%;transform:translateX(-50%);background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:8px;display:flex;gap:8px;align-items:center;max-width:calc(100vw - 16px)}
+#plays{top:12px;overflow-x:auto}#panel{bottom:10px;flex-direction:column;align-items:stretch;width:min(1130px,calc(100vw - 16px))}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}.g{display:flex;gap:6px}.g+.g{border-left:1px solid var(--ln);padding-left:8px}
+.tl{position:relative;flex:1 1 260px;display:flex;align-items:center}input[type=range]{accent-color:var(--on);width:100%;height:36px;margin:0;cursor:pointer}
+#keywrap{position:absolute;left:8px;right:8px;top:0;height:0;pointer-events:none}#keymark{position:absolute;top:1px;width:3px;height:9px;background:#fff;border-radius:2px}
+.m{display:flex;align-items:center;gap:8px;min-width:230px;color:var(--mut)}.m span{white-space:nowrap}.m b{color:var(--ink);min-width:2em}
+#hide{position:fixed;right:12px;top:12px;background:var(--pan)}#load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;background:#080c15}
+.bare .bar{display:none}@media(max-width:1250px){#plays{max-width:calc(100vw - 120px);justify-content:flex-start}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="三维球场，可以拖动旋转"></canvas>
+<nav class="bar" id="plays" aria-label="选择回合"></nav>
+<button id="hide" title="快捷键 H">界面</button>
+<div class="bar" id="panel">
+  <div class="row"><button id="play">暂停</button><button id="again">重来</button>
+    <div class="tl"><div id="keywrap"><i id="keymark"></i></div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="进度"></div>
+    <label class="m"><span id="masslab">球星质量</span><input id="mass" type="range" min="1" max="6" step=".1" value="3"><b id="mv">3.0</b></label></div>
+  <div class="row"><div class="g"><button id="surf" aria-pressed="false">势能面</button><button id="arrows" aria-pressed="true">受力方向</button><button id="iso" aria-pressed="false">等势线</button></div>
+    <div class="g" id="speed"><button data-v="1" aria-pressed="true">原速</button><button data-v=".4" aria-pressed="false">慢放</button><button data-v=".15" aria-pressed="false">很慢</button></div>
+    <div class="g" id="views"><button data-v="main">正面</button><button data-v="side">侧面</button><button data-v="top">俯视</button><button data-v="low">贴地</button><button id="v-follow" aria-pressed="false">跟随球星</button><button id="full">全屏</button></div></div>
+</div>
+<div id="load">正在加载球场和球员…</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
