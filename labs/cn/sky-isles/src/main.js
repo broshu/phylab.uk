@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { U, makeNoise, clamp, lerp, sm, col } from './gfx.js';
 import * as K from './level.js';
-import { create, enter, step, spot, solids, inBasket } from './world.js';
+import { create, enter, step, spot, land as fall, sunk, solids, inBasket } from './world.js';
 import { makeSky, setSky, exposure } from './sky.js';
 import { Post } from './post.js';
 import { Land } from './isle.js';
@@ -30,7 +30,7 @@ export async function load(tick) {
 const C = { yaw: 0, pitch: .4, dist: 7, zoom: 1, man: 9, zk: '', ease: 0, t: 0, dt: .016, tg: V(), cut: true, fade: 0, fc: [0, 0, 0], shake: 0, mix: 0, from: null, moving: false, lat: 0 };
 function zone() { // 每个地方合适的镜头：名字、俯角、距离
   const p = w.p, P = K.PIPE; if (Math.abs(p.x - P.cx) < 1.3 && Math.abs(p.z - P.cz) < 1.3 && p.y < P.top - .3 && p.y > P.bot + 1.6) return ['pipe', 79, 4.6];
-  if (w.room === 0) return p.z < -11 ? ['gate', 16, 5.8] : ['isle', 17, 6.4]; if (w.room === 1) return ['dock', 37, 7.8]; if (w.room === 2) return p.z > -44.4 ? ['well', p.y < 59.5 ? 56 : 46, 7.6] : ['tun', 34, 5.8]; if (w.room === 3) return ['cart', 17, 7]; if (w.room === 4) return p.y < 41 ? ['foot', 22, 5.6] : ['pipet', 25, 6.6];
+  if (w.room === 0) return p.z < -11 ? ['gate', 16, 5.8] : ['isle', 17, 6.4]; if (w.room === 1) return p.z < (C.zk === 'pool' ? -27 : -28) && !(p.x > .1 && p.y < 59.6) ? ['pool', 56, 9.2] : ['dock', 37, 7.8]; if (w.room === 2) return p.z > -44.4 ? ['well', p.y < 59.5 ? 56 : 46, 7.6] : ['tun', 34, 5.8]; if (w.room === 3) return ['cart', 17, 7]; if (w.room === 4) return p.y < 41 ? ['foot', 22, 5.6] : ['pipet', 25, 6.6];
   if (w.room === 8) return inBasket(w, p) ? ['bal', 9, 15.5] : p.z < -160 ? ['isle4', 13, 7.6] : ['top', 9, 8];
   if (w.room === 7) return p.lift > 0 || p.y > 49 && p.z > -119.5 ? ['float', 9, 8.4] : p.y > 51 ? ['top', 11, 7] : p.z < -111 ? ['isle3', 17, 7.2] : p.z < -99.4 ? ['bridge', 24, 7.4] : ['rug', 22, p.z > -93.4 ? 5 : 7.2];
   if (p.x > 8.6 && p.z < -85.8 && p.z > -90 && p.x < 13) return ['lift', 12, 7.2, 0]; if (p.y > 46) return ['top', 11, 7]; return p.z > -82 ? ['isle2', 16, 6.8] : ['belts', 32, 9.4];
@@ -54,13 +54,13 @@ function camera(dt) {
   // 走起来以后，镜头慢慢转到身后；自己转过镜头就先不管
   if (C.moving && C.man > .9 && !pipe) C.yaw += Math.sin(wrap(p.dir - C.yaw)) * 1.25 * sm(.9, 1.9, C.man) * dt;
   C.yaw = wrap(C.yaw); C.pitch = clamp(C.pitch, -.16, 1.42);
-  C.up = (C.up || 0) + ((C.zk === 'bal' ? 2.6 : 0) - (C.up || 0)) * ease(dt, 1.6); const H = V(p.x, hero.a.y + .98 - .15 * sm(.9, 1.4, C.pitch) + C.up, p.z); if (cut) C.tg.copy(H); else { C.tg.x += (H.x - C.tg.x) * ease(dt, 15); C.tg.z += (H.z - C.tg.z) * ease(dt, 15); const dy = H.y - C.tg.y; C.tg.y += dy * ease(dt, 5 + Math.min(22, Math.abs(dy) * 7)); }
+  C.up = (C.up || 0) + ((C.zk === 'bal' ? 2.6 : 0) - (C.up || 0)) * ease(dt, 1.6); { const c = w.crane, on = w.room === 1 && c.mode !== 'idle' && C.zk === 'pool'; C.ox = (C.ox || 0) + ((on ? clamp((c.x - p.x) * .5, -3, 3) : 0) - (C.ox || 0)) * (cut ? 1 : ease(dt, 1.8)); } const H = V(p.x + C.ox, hero.a.y + .98 - .15 * sm(.9, 1.4, C.pitch) + C.up, p.z); if (cut) C.tg.copy(H); else { C.tg.x += (H.x - C.tg.x) * ease(dt, 15); C.tg.z += (H.z - C.tg.z) * ease(dt, 15); const dy = H.y - C.tg.y; C.tg.y += dy * ease(dt, 5 + Math.min(22, Math.abs(dy) * 7)); }
   let P = orbit(C.tg, C.yaw, C.pitch, C.dist); if (pipe) { P.x = clamp(P.x, K.PIPE.cx - .95, K.PIPE.cx + .95); P.z = clamp(P.z, K.PIPE.cz - .95, K.PIPE.cz + .95); }
   for (const i of K.ISLES) { const r = Math.hypot(P.x - i.x, P.z - i.z); if (r < i.r + 2 && C.tg.y > i.y) P.y = Math.max(P.y, i.y + .42 * sm(i.r + 2, i.r - 1, r)); }      // 镜头不钻到地下
   const L = C.tg.clone(); let fov = 52; const c = cine(); if (c) { C.mix = c.w; P.lerp(c.p, c.w); L.lerp(c.t, c.w); fov = lerp(fov, c.fov, c.w); } else if (C.from) { C.from.k += dt / 2.1; const k = 1 - sm(0, 1, C.from.k), m = MENU(C.from.t); P.lerp(m.p, k); L.lerp(m.t, k); fov = lerp(fov, m.fov, k); if (C.from.k >= 1) C.from = null; }
   C.shake = Math.max(0, C.shake - dt * 2.2); const a = C.shake * C.shake * .22, t = C.t * 33; P.x += Math.sin(t * 1.1) * a; P.y += Math.sin(t * 1.37 + 1) * a; L.x += Math.sin(t * .93 + 2) * a;
   cam.fov = cam.aspect < 1.5 ? fov / lerp(1, .84, clamp((1.5 - cam.aspect) * 2)) : fov; cam.position.copy(P); cam.lookAt(L); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uCam.value.copy(cam.position);
-  U.uCut.value += ((pipe || c && c.w > .5 && !c.soft ? 0 : 1) - U.uCut.value) * (cut ? 1 : ease(dt, 7));
+  U.uHk.value += ((p.hold ? .5 : 0) - U.uHk.value) * (cut ? 1 : ease(dt, 9)); U.uCut.value += ((pipe || c && c.w > .5 && !c.soft ? 0 : 1) - U.uCut.value) * (cut ? 1 : ease(dt, 7));
 }
 const SKY = [0, .08, .18, .45, .68, 1.06, 1.3, 1.46, 1.62]; const skyTo = () => w.won ? 1.62 + .38 * sm(0, 5, w.wonT) : state === 'menu' ? .08 : SKY[w.room];
 const lx = V(), ly = V(), lz = V();
@@ -71,7 +71,7 @@ function light() { // 影子跟着小人走；按影子贴图的格子对齐，�
 let ld = 0, mark = null, flash = 0;
 export function tickWorld(dt, o = {}) { // 根据 w 更新画面里的一切
   C.t += dt; C.dt = dt; { const t = o.time ?? U.uTime.value + dt; U.uDt.value = clamp(t - U.uTime.value, 0, .05); U.uTime.value = t; } const to = skyTo(); skyT = o.cut ? to : skyT + clamp(to - skyT, -dt * .3, dt * (w.won ? .3 : .045)); setSky(skyT); w.sky = skyT; { const q = w.p.q || 0; flash = Math.max(0, flash - dt * 5); U.uHeroC.value.setRGB(1, .80, .48).multiplyScalar(.10 * sm(.7, 2, skyT) * (1 - q)); U.uHeroC.value.r += .10 * q + flash * 1.6; U.uHeroC.value.g += .22 * q + flash * 2.2; U.uHeroC.value.b += .42 * q + flash * 3; if (w.p.rub > 1.5 && state === 'play' && Math.random() < dt * 26) view.burst(V(w.p.x + (Math.random() - .5) * .4, w.p.y + .08, w.p.z + (Math.random() - .5) * .4), 2, col('#9fd4ff', 1.6), 1.6, { up: 1, life: .3, size: .05 }); else if (q > .3 && Math.random() < dt * 5 * q) view.burst(V(w.p.x + (Math.random() - .5) * .7, w.p.y + .3 + Math.random() * .8, w.p.z + (Math.random() - .5) * .7), 3, col('#9fd4ff', 1.5), .9, { life: .25, size: .045 }); } const env = sky.env(skyT); if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = .55;
-  mark = null; if (w.p.hold && (state === 'play')) { const S = solids(w), s = spot(w, S); if (s) mark = { ...s, gy: under(s, S) }; }
+  mark = null; if (w.p.hold && (state === 'play')) { const S = solids(w), s = spot(w, S); if (s) mark = fall(w, S, s) || { ...s, gy: under(s, S) }; }
   hero.update(w, dt, { land: ld, moving: C.moving, cheer: w.won && w.wonT > .6 }); ld = 0; camera(dt); view.update(w, dt, hero, mark); land.update(w, cam.position); light(); if (o.cut || ++C.n % 2 === 0 || !C.n) pickAll(cam);
   track(o.cut || C.snap); const F = post.F; F.uVig.value = .5; C.fade = Math.max(0, C.fade - dt * 1.9); F.uFade.value.set(...C.fc, sm(0, 1, C.fade));
 }
@@ -82,14 +82,14 @@ const HP = new T.Matrix4(), HM = { m: new T.Matrix4(), c: new T.Vector4() }, BX 
 function track(cut) {
   const M = hero.bodyG.matrixWorld; HM.m.copy(M).invert().premultiply(HP); if (cut) HM.m.identity(); HP.copy(M); HM.c.set(w.p.x, hero.a.y, w.p.z, .56); boxes = [];
   const q = (k, g, x, y0, y1, z) => { g.updateMatrixWorld(); const m = g.matrixWorld, p = g.position; let b = BX.get(k); if (!b) BX.set(k, b = { a: V(), b: V(), m: new T.Matrix4(), p: m.clone() }); const go = !cut && g.visible && !b.p.equals(m); if (go) { b.m.copy(m).invert().premultiply(b.p); b.a.set(p.x - x, p.y + y0, p.z - z); b.b.set(p.x + x, p.y + y1, p.z + z); boxes.push(b); } b.p.copy(m); };
-  for (const [id, g] of view.it) q('i' + id, g, .46, -.46, .62, .46); const D = K.DOOR0; view.barge.forEach((g, i) => { const B = K.BARGES[i]; q('b' + i, g, (B.x1 - B.x0) / 2 + .32, -.1, 4.4, (B.z1 - B.z0) / 2 + .32); }); q('raft', view.raft, 1.25, -.1, .7, 1.2); q('door', view.door, (D.x1 - D.x0) / 2, 0, D.h, .34); q('cart', view.cart, 1.34, K.CART.y - .75, K.CART.y + .03, 1.34); q('lift', view.lf, 1.56, -.36, 2.5, 1.56); view.hd.forEach((g, i) => q('hd' + i, g, .76, -.16, .16, 1.5)); q('mill', view.mill, 3.7, -3.7, 3.7, .32); q('bal', view.bal, 4.7, -.1, 14.8, 4.7);
+  for (const [id, g] of view.it) q('i' + id, g, .46, -.46, .62, .46); const D = K.DOOR0; view.barge.forEach((g, i) => { const B = K.BARGES[i]; q('b' + i, g, (B.x1 - B.x0) / 2 + .32, -.1, 4.4, (B.z1 - B.z0) / 2 + .32); }); q('raft', view.raft, 1.25, -.1, .7, 1.2); q('door', view.door, (D.x1 - D.x0) / 2, 0, D.h, .34); q('cart', view.cart, 1.34, K.CART.y - .75, K.CART.y + .03, 1.34); q('lift', view.lf, 1.56, -.36, 2.5, 1.56); view.hd.forEach((g, i) => q('hd' + i, g, .76, -.16, .16, 1.5)); q('mill', view.mill, 3.7, -3.7, 3.7, .32); q('mgn', view.mgn, .62, -.03, 1.15, .62); q('cab', view.mgn, .16, 1.15, 12.6, .16); q('jib', view.jib, K.CRANE.len + .6, -1, 2, K.CRANE.len + .6); q('bal', view.bal, 4.7, -.1, 14.8, 4.7);
 }
 export const draw = (cut = false) => { post.render(scene, cam, { rays: 1, bloom: .19, exp: exposure * .88, flare: .7, cut: cut || C.snap, hero: HM, boxes }); C.snap = false; };
 const still = () => { if (state === 'load' || !view) return; U.uDt.value = 0; C.snap = true; for (let i = 0; i < 12; i++) draw(); };      // 暂停时改画质、改窗口：画一张清楚的停在那里
 
 // ———————————— 流程 ————————————
 const store = { get() { try { return JSON.parse(localStorage.getItem('sky-isles')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('sky-isles', JSON.stringify({ ...store.get(), ...v })); } catch { } } };
-const keys = {}, inp = { jump: false, act: false }, joy = { x: 0, y: 0 }, stick = { x: 0, y: 0 }; let drops = 0, tipK = '';
+const keys = {}, inp = { jump: false, act: false }, joy = { x: 0, y: 0 }, stick = { x: 0, y: 0 }; let drops = 0, tosses = 0, tipK = '';
 function events() {
   const p = w.p, H = V(p.x, p.y, p.z), foot = V(p.x, p.y + .05, p.z), B = (...a) => view.burst(...a), dust = col('#ffe9cc', .10), drop = col('#cfefff', .34), P = o => V(o.x, o.y, o.z);
   for (const e of w.ev) {
@@ -101,6 +101,7 @@ function events() {
     if (e.t === 'clunk') { C.shake = .6; B(V(11, K.LIFT.hatch, -88), 30, col('#ffd08a', 1), 2.6, { life: .5, size: .07, w: 2.4 }); }
     if (e.t === 'click') { view.cablePulse('c3'); C.shake = .3; }
     if (e.t === 'bump') { C.shake = .55; }
+    if (e.t === 'grab') { const c = w.crane; B(V(c.x, c.y, c.z), e.n ? 44 : 18, col('#8fdcff', 1.7), 2.6, { life: .45, size: .07, w: .9 }); view.cablePulse('c5'); view.ripple(c.x, c.z, .5); if (e.n) C.shake = Math.max(C.shake, .22); }
     if (e.t === 'zap') { B(V(p.x, p.y + .25, p.z), 30 + e.q * 40 | 0, col('#8fd0ff', 2.2), 4.5, { life: .35, size: .07, w: .5 }); B(V(p.x, p.y + .7, p.z), 16, col('#ffffff', 2), 2.5, { life: .25, size: .10, w: .4 }); C.shake = Math.max(C.shake, .25 + .35 * e.q); flash = .5 + .5 * e.q; }
     if (e.t === 'burn') { const b = w.bal; B(V(b.x, b.y + 3.4, b.z), 26, col('#ffb15a', 1.6), 2.2, { up: 1, life: .7, size: .09, w: .3 }); }
     if (e.t === 'vent') { const b = w.bal; B(V(b.x, b.y + 14.6, b.z), 44, col('#ffffff', .22), 3.4, { up: 1, flat: 1.4, life: 1.4, size: .9, w: 1 }); }
@@ -109,18 +110,20 @@ function events() {
     if (e.t === 'win') { view.cablePulse('c4'); B(V(K.CRYSTAL.x, K.CRYSTAL.y + 1.2, K.CRYSTAL.z), 90, col('#a8ecff', 1.7), 4, { life: 1.1, size: .1 }); unlock(); setTimeout(() => { if (w.won && state === 'play') { state = 'end'; document.body.dataset.s = 'end'; focus('#again'); } }, 11500); store.set({ won: 1 }); }
     if (e.t === 'fall') { C.cut = true; C.fade = 1; C.fc = [.93, .90, .88]; }
     if (e.t === 'room') { chapter(e.r); stay = 0; if (PEEK[e.r] && !peek) peek = { r: e.r, t: 0 }; store.set({ room: e.r, max: Math.max(store.get().max || 0, e.r) }); }
-    if (e.t === 'drop') drops++; if (e.t === 'nope') { const q = $('#tip'); q.classList.remove('no'); void q.offsetWidth; q.classList.add('no'); }
+    if (e.t === 'drop') { if (e.toss) tosses++; else drops++; } if (e.t === 'nope') { const q = $('#tip'); q.classList.remove('no'); void q.offsetWidth; q.classList.add('no'); }
     snd.sfx(e.t, e, w);
   }
   w.ev.length = 0;
 }
 // 一段里待了很久还没过去，就让关键的东西闪一下，不说话
-let stay = 0, wink = 0; const HINT = [w => [w.items[0]], w => [{ x: -3.4, y: w.fl.barge0.y + 1.7, z: -32.1 }, ...w.items.filter(o => o.room === 1 && !(o.x < -1.5 && o.z < -30))], w => w.items.filter(o => o.room === 2), w => [w.items.find(o => o.k === 'mag')], () => K.DEMO.map(([x, z]) => ({ x, y: 60, z })), () => K.LEVERS, w => [{ x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { x: K.LIFT.plate[0], y: w.lift.y, z: K.LIFT.plate[1] }], w => [{ x: 9.8, y: 47.2, z: -94.6 }, ...w.items.filter(o => o.k === 'wood')], w => [{ x: w.bal.x + .85, y: w.bal.y + .6, z: w.bal.z - .3 }, { x: w.bal.x - .85, y: w.bal.y + .6, z: w.bal.z - .3 }]];
-function nudge(dt) { if (state !== 'play' || w.won) return; stay += dt; if (stay > 180 && (wink -= dt) < 0) { wink = 3.2; for (const o of HINT[w.room](w)) if (o && !o.held) view.burst(V(o.x, o.y + .9, o.z), 16, col('#ffe9a8', 1.5), 1.1, { life: .9, size: .075, w: .7 }); } }
+let stay = 0, wink = 0; const HINT = [w => [w.items[0]], w => w.under ? [{ x: K.CRANE.lever[0], y: 60.1, z: K.CRANE.lever[2] }] : [{ x: -5, y: w.fl.barge0.y + 1.3, z: -31.85 }, ...w.items.filter(o => o.room === 1 && o.z > -30)], w => w.items.filter(o => o.room === 2), w => [w.items.find(o => o.k === 'mag')], () => K.DEMO.map(([x, z]) => ({ x, y: 60, z })), () => K.LEVERS, w => [{ x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { x: K.LIFT.plate[0], y: w.lift.y, z: K.LIFT.plate[1] }], w => [{ x: 9.8, y: 47.2, z: -94.6 }, ...w.items.filter(o => o.k === 'wood')], w => [{ x: w.bal.x + .85, y: w.bal.y + .6, z: w.bal.z - .3 }, { x: w.bal.x - .85, y: w.bal.y + .6, z: w.bal.z - .3 }]];
+// 沉在水里的铁块上方，水面不停地冒小气泡：看得出底下有东西
+let bub = 0; function bubbles(dt) { if (!w.under || w.room > 1 || (bub -= dt) > 0) return; const L = sunk(w), o = L[Math.floor(Math.random() * L.length)], x = o.x + (Math.random() - .5) * .5, z = o.z + (Math.random() - .5) * .5; bub = .8 / L.length + .15; view.ripple(x, z, .13); view.burst(V(x, w.L[0] + .03, z), 4, col('#dff6ff', .5), .7, { up: 1, flat: .5, life: .5, size: .06, heavy: 1, w: .2 }); }
+function nudge(dt) { if (state !== 'play' || w.won) return; bubbles(dt); stay += dt; if (stay > 180 && (wink -= dt) < 0) { wink = 3.2; for (const o of HINT[w.room](w)) if (o && !o.held) view.burst(V(o.x, o.y + .9, o.z), 16, col('#ffe9a8', 1.5), 1.1, { life: .9, size: .075, w: .7 }); } }
 const NUM = '一二三四五六七八九'; let chT = 0; function chapter(r) { const e = $('#chap'); e.classList.remove('go'); e.innerHTML = `<b>${NUM[r]}</b><span>${K.ROOMS[r].name}</span>`; void e.offsetWidth; e.classList.add('go'); }
-const VERB = { lift: '搬', drop: '放', lever: '拉', down: '拉', light: '点亮', sign: '拉', burn: '点火', vent: '放气' }, q3 = V();
+const VERB = { lift: '搬', drop: '放', lever: '拉', down: '拉', light: '点亮', sign: '拉', burn: '点火', vent: '放气', fish: '捞' }, verb = n => n.t === 'drop' && mark && mark.toss ? '丢' : VERB[n.t], q3 = V();
 function tip() { // 能做什么，就在东西旁边显示一个按键
-  const n = state === 'play' && !w.won && !C.from ? w.near : null, e = $('#tip'), k = n && (n.t !== 'drop' || drops < 3 && mark) ? n.t : ''; if (k !== tipK) { tipK = k; if (k) e.querySelector('span').textContent = VERB[k]; e.classList.toggle('on', !!k); } const a = $('#tAct'), v = n ? VERB[n.t] : ''; if (a.dataset.v !== v) { a.dataset.v = v; a.textContent = v || '搬'; a.classList.toggle('dim', !v); }
+  const n = state === 'play' && !w.won && !C.from ? w.near : null, e = $('#tip'), k = n && (n.t !== 'drop' || mark && (mark.toss ? tosses : drops) < 3) ? n.t : '', kt = k && k + verb(n); if (kt !== tipK) { tipK = kt; if (k) e.querySelector('span').textContent = verb(n); e.classList.toggle('on', !!k); } const a = $('#tAct'), v = n ? verb(n) : ''; if (a.dataset.v !== v) { a.dataset.v = v; a.textContent = v || '搬'; a.classList.toggle('dim', !v); }
   if (!k) return; if (k === 'drop') q3.set(mark.x, mark.gy + .25, mark.z); else if (k === 'lift') q3.set(n.o.x, n.o.y + n.o.h + .42, n.o.z); else q3.set(n.x, n.y + (k === 'light' ? 2.0 : 1.55), n.z); q3.project(cam); e.style.left = clamp((q3.x * .5 + .5) * 100, 6, 94) + '%'; e.style.top = clamp((.5 - q3.y * .5) * 100, 8, 90) + '%';
 }
 const focus = s => setTimeout(() => $(s)?.focus({ preventScroll: true }), 60);
@@ -209,5 +212,5 @@ async function boot() {
   quality(qn); const bar = $('#load i'), pc = $('#load b'), prog = [0, 0], show = () => { const p = prog[0] * .8 + prog[1] * .2; bar.style.transform = `scaleX(${p})`; pc.textContent = Math.round(p * 100); }, tick = async p => { prog[0] = p; show(); await new Promise(r => setTimeout(r)); }; const mus = snd.load(p => { prog[1] = p; show(); });
   await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); if (qs.has('room')) start(clamp(+qs.get('room') - 1 || 0, 0, 8)); requestAnimationFrame(loop);
 }
-const API = { T, U, R, C, V, K, post, scene, cam, perf, keys, inp, joy, store, load, sim, tickWorld, draw, start, again, pause, menu, press, turn, tip, resize, snd, get w() { return w; }, set w(v) { w = v; }, get hero() { return hero; }, get view() { return view; }, get state() { return state; }, set state(v) { state = v; }, get paused() { return paused; }, get peek() { return peek; }, set stay(v) { stay = v; }, set sky(v) { skyT = v; }, step, create, enter, zone, setTouch: useTouch };
+const API = { T, U, R, C, V, K, post, scene, cam, perf, keys, inp, joy, store, load, sim, tickWorld, nudge, draw, start, again, pause, menu, press, turn, tip, resize, snd, get w() { return w; }, set w(v) { w = v; }, get hero() { return hero; }, get view() { return view; }, get state() { return state; }, set state(v) { state = v; }, get paused() { return paused; }, get peek() { return peek; }, set stay(v) { stay = v; }, set sky(v) { skyT = v; }, step, create, enter, zone, setTouch: useTouch };
 window.G3 = API; if (!TEST) boot().catch(e => { console.error(e); sorry(); });

@@ -7,9 +7,11 @@ const inPipe = (x, z) => x > K.PIPE.x0 && x < K.PIPE.x1 && z > K.PIPE.z0 && z < 
 const hit = (b, s) => b.x + b.w > s.x0 && b.x - b.w < s.x1 && b.z + b.w > s.z0 && b.z - b.w < s.z1 && b.y + b.h > s.y0 && b.y < s.y1;
 
 export function create(room = 0) {
-  const w = { t: 0, ev: [], room, p: null, items: [], L: K.POOLS.map(p => p.y), mov: {}, plate: 0, door: 0, cart: { z: K.CART.near, v: 0 }, lev: [false, false], emf: 0, phi: 0, cool: 0, power: 0, lift: { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }, gauge: 0, hatch: 0, open: false, sign: 1, won: false, wonT: 0, fade: 0, near: null };
+  const w = { t: 0, ev: [], room, p: null, items: [], L: K.POOLS.map(p => p.y), mov: {}, plate: 0, door: 0, cart: { z: K.CART.near, v: 0 }, lev: [false, false], emf: 0, phi: 0, cool: 0, power: 0, lift: { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }, gauge: 0, hatch: 0, open: false, sign: 1, won: false, wonT: 0, fade: 0, near: null, crane: null };
   const M = w.mov, mk = (n, boxes) => M[n] = { n, boxes: boxes.map(b => ({ ...b, mov: n })), x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
-  const B = K.BARGE; K.BARGES.forEach((q, i) => mk('barge' + i, [{ ...q, y0: 0, y1: B.deck, m: 'none' }, { ...q, x1: q.x0 + .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, x0: q.x1 - .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, z1: q.z0 + .12, y0: 0, y1: B.h, m: 'none', climb: 1 }, { ...q, z0: q.z1 - .12, y0: 0, y1: B.h, m: 'none', climb: 1 }]));
+  // 船：中间是舱（舱底加四面舱壁），两头是窄一些的甲板
+  const B = K.BARGE; K.BARGES.forEach((q, i) => { const c = (q.x0 + q.x1) / 2, m = (q.z0 + q.z1) / 2, a = c - B.hold, b = c + B.hold, f = { x0: a - .12, x1: b + .12, z0: q.z0, z1: q.z1, y0: 0, y1: B.h, m: 'none', climb: 1 }, e = { ...f, z0: m - B.end, z1: m + B.end, y1: B.h - .06 };
+    mk('barge' + i, [{ ...f, y1: B.deck, climb: 0 }, { ...f, x1: a }, { ...f, x0: b }, { ...f, z1: q.z0 + .12 }, { ...f, z0: q.z1 - .12 }, { ...e, x0: q.x0 + .12, x1: a - .12 }, { ...e, x0: b + .12, x1: q.x1 - .12 }]); });
   mk('raft', [{ ...K.RAFT0, y0: 0, y1: K.RAFT.h, m: 'none', climb: 1 }]); mk('door', [{ ...K.DOOR0, y0: 0, y1: K.DOOR0.h, m: 'none' }]);
   mk('cart', [{ x0: K.CART.x0, x1: K.CART.x1, y0: K.CART.y - K.CART.h, y1: K.CART.y, z0: -K.CART.len / 2, z1: K.CART.len / 2, m: 'none' }]);
   const E = K.LIFT; mk('lift', [{ x0: E.x0, x1: E.x1, y0: -.25, y1: 0, z0: E.z0, z1: E.z1, m: 'none' }]); mk('basket', (() => { const r = K.BAL.r, h = K.BAL.rail, F = { x0: -r, x1: r, z0: -r, z1: r, y0: 0 }; return [{ ...F, y1: .15, m: 'none' }, { ...F, x1: -r + .12, y1: h, m: 'none', climb: 1 }, { ...F, x0: r - .12, y1: h, m: 'none', climb: 1 }, { ...F, z1: -r + .12, y1: h, m: 'none', climb: 1 }, { ...F, z0: r - .12, y1: h, m: 'none', climb: 1 }]; })()); mk('hatch', [{ x0: E.x0, x1: E.x1, y0: E.hatch, y1: E.hatch + .2, z0: E.z0, z1: E.z1, m: 'none' }]);
@@ -20,7 +22,7 @@ export function create(room = 0) {
 // 从某一段开始，或者重来这一段
 const dock = w => { w.bal = { x: K.BAL.x, y: K.BAL.y, z: K.BAL.z, vx: 0, vy: 0, vz: 0, lv: 0, land: true, away: 0, fire: 0, vent: 0, cool: 0 }; };
 export function enter(w, room, all) {
-  dock(w);
+  dock(w); if (all || room <= 2) { w.crane = { x: K.CRANE.home[0], y: K.CRANE.home[1], z: K.CRANE.home[2], mode: 'idle', t: 0, dur: 1, path: null, on: 0, got: [], v: 0 }; for (const o of w.items) o.crane = false; }
   const R = K.ROOMS[room]; w.room = room; w.near = null; if (all) { w.door = room > 0 ? 1 : 0; w.lev = [room > 5, room > 5]; w.lift = { y: K.LIFT.bot, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = false; w.hatch = 0; w.won = false; w.wonT = 0; w.gauge = 0; w.sign = 1; }
   if (all || !w.items.length) w.items = K.START.iron.map(([x, y, z, r], i) => ({ id: i, k: 'iron', x, y, z, vx: 0, vy: 0, vz: 0, w: K.IRON.s, h: K.IRON.h, room: r, home: [x, y, z] })).concat([{ id: 99, k: 'mag', x: K.START.mag[0], y: K.START.mag[1], z: K.START.mag[2], vx: 0, vy: 0, vz: 0, w: K.MAG.s, h: K.MAG.h, room: 3, home: [...K.START.mag] }], K.START.wood.map(([x, y, z], i) => ({ id: 20 + i, k: 'wood', x, y, z, vx: 0, vy: 0, vz: 0, w: K.WOOD.s, h: K.WOOD.h, room: 7, home: [x, y, z] })));
   if (!all && room === 7) w.sign = 1; if (room >= 7) { w.lift = { y: K.LIFT.top, v: 0, a: 0, mode: 'idle', t: 0, idle: 0 }; w.open = true; w.hatch = 1; w.lev = [true, true]; }
@@ -43,22 +45,23 @@ function water(w, dt) { // 水位：排开多少水，就升多少
   for (const o of all) { if (o.held || o.set) continue; const i = poolOf(o.x, o.z); if (i < 0 || onTop(w, o, 'barge0') || onTop(w, o, 'barge1') || onTop(w, o, 'raft') && !over) continue; const d = clamp((w.L[i] - o.y) / o.h, 0, 1); V[i] += o === w.p ? .08 * Math.min(1, d / .6) + (o.hold && d > .9 && o.hold.k === 'iron' ? K.IRON.v : 0) : (o.k === 'iron' ? K.IRON.v : .3) * d; }
   const V0 = [B.m + R.m, B.m + 3 * K.IRON.m]; for (let i = 0; i < 2; i++) { const to = K.POOLS[i].y + (V[i] - V0[i]) / K.POOLS[i].area; w.L[i] += (to - w.L[i]) * (1 - Math.exp(-dt * 2.6)); }
   const fl = (n, to) => { const f = F[n]; f.v += ((to - f.y) * 40 - f.v * 7) * dt; f.y += f.v * dt; };
-  fl('barge0', w.L[0] - (B.m + m0) / B.a); fl('barge1', w.L[1] - (B.m + m1) / B.a); fl('raft', over ? K.POOLS[0].floor : w.L[0] - (R.m + mr) / R.a); if (F.raft.y < K.POOLS[0].floor) { F.raft.y = K.POOLS[0].floor; F.raft.v = Math.max(0, F.raft.v); }
+  fl('barge0', w.L[0] - Math.min((B.m + m0) / B.a, B.h - .14)); fl('barge1', w.L[1] - (B.m + m1) / B.a); fl('raft', over ? K.POOLS[0].floor : w.L[0] - (R.m + mr) / R.a); if (F.raft.y < K.POOLS[0].floor) { F.raft.y = K.POOLS[0].floor; F.raft.v = Math.max(0, F.raft.v); }
 }
 function settle(w) { w.L = K.POOLS.map(p => p.y); const B = K.BARGE, R = K.RAFT; w.fl.barge0 = { y: w.L[0] - B.m / B.a, v: 0 }; w.fl.barge1 = { y: w.L[1] - (B.m + 3 * K.IRON.m) / B.a, v: 0 }; w.fl.raft = { y: w.L[0] - R.m / R.a, v: 0 }; }
 function place(w, snap) { // 把会动的东西放到新位置，记下这一步移动了多少
   const M = w.mov, put = (n, y = 0, z = 0, x = 0) => { const m = M[n]; m.dx = snap ? 0 : x - m.x; m.dy = snap ? 0 : y - m.y; m.dz = snap ? 0 : z - m.z; m.x = x; m.y = y; m.z = z; m.boxes.forEach((b, i) => { const r = m.rel[i]; b.x0 = r.x0 + x; b.x1 = r.x1 + x; b.y0 = r.y0 + y; b.y1 = r.y1 + y; b.z0 = r.z0 + z; b.z1 = r.z1 + z; }); }; put('basket', w.bal.y, w.bal.z, w.bal.x);
   put('barge0', w.fl.barge0.y); put('barge1', w.fl.barge1.y); put('raft', w.fl.raft.y); put('door', K.DOOR0.y - w.door * (K.DOOR0.h + .05)); put('cart', 0, w.cart.z); put('lift', w.lift.y); put('hatch', w.hatch > .5 ? 200 : 0);
 }
-export const solids = w => { const S = []; for (const m of Object.values(w.mov)) for (const b of m.boxes) S.push(b); for (const o of w.items) if (!o.held) S.push(o.box = { x0: o.x - o.w, x1: o.x + o.w, y0: o.y, y1: o.y + o.h, z0: o.z - o.w, z1: o.z + o.w, item: o }); return S; };
+export const solids = w => { const S = []; for (const m of Object.values(w.mov)) for (const b of m.boxes) S.push(b); for (const o of w.items) if (!o.held && !o.crane) S.push(o.box = { x0: o.x - o.w, x1: o.x + o.w, y0: o.y, y1: o.y + o.h, z0: o.z - o.w, z1: o.z + o.w, item: o }); return S; };
 const each = function* (S) { yield* K.STATIC; yield* S; };
 const free = (w, b, S, me) => { for (const s of each(S)) if (s.item !== me && hit(b, s)) return false; return true; };
 
 function move(w, b, S, dt, me) { // 分轴移动，撞到就停；矮台阶直接走上去
   for (const [a, lo, hi] of [['x', 'x0', 'x1'], ['z', 'z0', 'z1']]) {
-    const v = b['v' + a]; if (!v) continue; b[a] += v * dt;
+    const v = b['v' + a], a0 = b[a]; if (!v) continue; b[a] += v * dt;
     for (const s of each(S)) if (s.item !== me && hit(b, s)) {
       if (me === b && s.y1 - b.y <= .42 && (b.ground || b.sub > .2) && b.vy < 3) { const y = b.y; b.y = s.y1 + EPS; if (free(w, b, S, me)) continue; b.y = y; }
+      { const a1 = b[a]; b[a] = a0; const was = hit(b, s); b[a] = a1; if (was) continue; }      // 本来就叠着一点（船一沉一浮会这样）：不往旁边推，等落下来自己对齐
       b[a] = v > 0 ? s[lo] - b.w - EPS : s[hi] + b.w + EPS; b['v' + a] = 0;
     }
   }
@@ -84,18 +87,49 @@ function balloon(w, dt) {
 }
 const beltUnder = (w, b) => { if (!b.ground || b.ground.belt === undefined) return null; const i = K.BELTS.findIndex(q => b.x >= q.x0 && b.x < q.x1 && b.z >= q.z0 && b.z < q.z1), q = K.BELTS[i < 0 ? b.ground.belt : i], s = q.lever < 0 || w.lev[q.lever] ? 1 : -1; return [q.d[0] * s * K.BV, q.d[1] * s * K.BV]; };
 const emit = (w, t, o = {}) => w.ev.push({ t, ...o });
+// 打捞吊车：沉在水里的铁块（连同压沉木筏的那块）。够得着的一起吸上来
+export const sunk = w => w.items.filter(o => o.k === 'iron' && !o.held && !o.crane && poolOf(o.x, o.z) === 0 && o.y + o.h * .5 < w.L[0] && !onTop(w, o, 'barge0'));
+const SLOT = [[], [[0, 0]], [[-.41, 0], [.41, 0]], [[-.41, .41], [0, -.41], [.41, .41]], [[-.41, -.41], [-.41, .41], [.41, -.41], [.41, .41]]];
+function aim(w, L) { // 电磁铁从哪里下水：避开木筏、船和岸边
+  const c = w.crane, o = L.reduce((a, b) => Math.hypot(b.x - c.x, b.z - c.z) < Math.hypot(a.x - c.x, a.z - c.z) ? b : a), top = o.y + o.h; if (o.x < .2) { const N = L.filter(q => q.x < .2), m = k => N.reduce((s, q) => s + q[k], 0) / N.length; return [clamp(m('x'), -1.9, -.55), top, clamp(m('z'), -32.8, -30.9)]; }
+  const R = K.RAFT0, under = o.x > R.x0 - .2 && o.x < R.x1 + .2 && o.z > R.z0 && o.z < R.z1, low = w.fl.raft.y < K.POOLS[0].floor + .3; return under && low ? [clamp(o.x, 1, 2), top, clamp(o.z, -33.6, -32.4)] : o.z < R.z0 + .3 ? [clamp(o.x, .8, 2.2), top, -34.9] : [2.2, top, -31.25];
+}
+const clash = (w, x, z, r) => w.items.some(o => !o.held && !o.crane && o.y > 59.5 && Math.abs(o.x - x) < r + o.w + .05 && Math.abs(o.z - z) < r + o.w + .05);
+function crane(w, dt) {
+  const c = w.crane, C = K.CRANE, H = C.top; if (c.mode === 'idle') { c.on = ap(c.on, 0, dt * 3); c.v = 0; return; } c.t += dt; const x0 = c.x, y0 = c.y, z0 = c.z;
+  const go = (mode, ...P) => { c.mode = mode; c.t = 0; c.path = [[c.x, c.y, c.z], ...P]; c.cum = [0]; for (let i = 1; i < c.path.length; i++) c.cum.push(c.cum[i - 1] + Math.hypot(...c.path[i].map((v, k) => v - c.path[i - 1][k]))); c.dur = Math.max(.3, c.cum.at(-1) / C.v * 1.25 + .2); }, wait = m => { c.mode = m; c.t = 0; c.path = null; };
+  const rise = () => c.y < H - .05 ? [[c.x, H, c.z]] : [], next = () => { const L = sunk(w); if (!L.length) return go('rest', ...rise(), C.home); const [x, y, z] = aim(w, L); c.to = [x, y, z]; go('go', ...rise(), [x, H, z]); };
+  if (c.mode === 'start') { c.miss = 0; if (sunk(w).length) next(); else { c.to = [C.home[0], w.L[0] - .9, C.home[2]]; go('go', [c.to[0], H, c.to[2]]); } }      // 水里没有铁：空着下去蘸一下水再上来，让人看懂它是干什么的
+  else if (c.path) { const u = clamp(c.t / c.dur, 0, 1), s = u * u * (3 - 2 * u) * c.cum.at(-1); let i = 1; while (i < c.cum.length - 1 && c.cum[i] < s) i++; const k = clamp((s - c.cum[i - 1]) / Math.max(1e-6, c.cum[i] - c.cum[i - 1]), 0, 1), a = c.path[i - 1], b = c.path[i]; c.x = a[0] + (b[0] - a[0]) * k; c.y = a[1] + (b[1] - a[1]) * k; c.z = a[2] + (b[2] - a[2]) * k;
+    if (u >= 1) { const m = c.mode; if (m === 'go') go('down', c.to); else if (m === 'down') { wait('grab'); const G_ = sunk(w).filter(o => Math.hypot(o.x - c.x, o.z - c.z) < C.R && Math.abs(o.y + o.h - c.y) < 1.8).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z)).slice(0, 4).sort((p, q) => p.x - q.x || p.z - q.z); c.got = G_.map((o, i) => ({ o, s: SLOT[G_.length][i], f: [o.x, o.y, o.z] })); for (const g of c.got) { g.o.crane = true; g.o.ground = null; g.o.vx = g.o.vy = g.o.vz = 0; } emit(w, 'grab', { n: c.got.length }); }
+      else if (m === 'up') { if (c.got.length) { const r = c.got.length > 1 ? .81 : .4; c.r = r; c.site = C.sites.find(q => !clash(w, q[0], q[1], r)) || C.sites[0]; go('back', ...(c.site[0] > 1.9 && c.z < -29.4 ? [[Math.min(c.x, 1.6), H, -28.4]] : []), [c.site[0], H, c.site[1]]); } else if (++c.miss > 1) go('rest', C.home); else next(); } else if (m === 'back') wait('hold'); else if (m === 'low') wait('off'); else if (m === 'rest') { c.mode = 'idle'; c.path = null; } }
+  } else if (c.mode === 'grab') { if (c.t >= .55) go('up', [c.x, H, c.z]); }
+  else if (c.mode === 'hold') { const p = w.p, [x, z] = c.site; if (!(Math.abs(p.x - x) < c.r + PW + .2 && Math.abs(p.z - z) < c.r + PW + .2 && p.y > 59)) { let t = 60; for (const o of w.items) if (!o.held && !o.crane && Math.abs(o.x - x) < c.r + o.w && Math.abs(o.z - z) < c.r + o.w) t = Math.max(t, o.y + o.h); go('low', [x, t + K.IRON.h + .16, z]); } }      // 底下有人就先等着
+  else if (c.mode === 'off') { if (c.got.length) { for (const g of c.got) { g.o.crane = false; g.o.vx = g.o.vy = g.o.vz = 0; } c.got = []; emit(w, 'release'); } if (c.t > .35) next(); }
+  const lit = ['grab', 'up', 'back', 'hold', 'low'].includes(c.mode); c.on = ap(c.on, lit ? 1 : 0, dt * 6); c.v = Math.hypot(c.x - x0, c.y - y0, c.z - z0) / dt;
+  for (const g of c.got) { const k = c.mode === 'grab' ? clamp(c.t / .5, 0, 1) ** 2 : 1, q = [c.x + g.s[0], c.y - g.o.h - .005, c.z + g.s[1]]; g.o.x = g.f[0] + (q[0] - g.f[0]) * k; g.o.y = g.f[1] + (q[1] - g.f[1]) * k; g.o.z = g.f[2] + (q[2] - g.f[2]) * k; }
+}
 
 // 面前能做什么：搬、放、拉
 export function look(w) {
   const p = w.p, fx = -Math.sin(p.dir), fz = -Math.cos(p.dir); let best = null, bd = 9;
-  const lv = K.LEVERS.map((l, i) => ({ t: 'lever', i, x: l.x, y: l.y, z: l.z })).concat([{ t: 'down', x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { t: 'light', x: K.CRYSTAL.x, y: K.CRYSTAL.y, z: K.CRYSTAL.z }, { t: 'sign', x: K.SIGN.x, y: K.SIGN.y, z: K.SIGN.z }]); if (inBasket(w, p)) lv.push({ t: 'burn', x: w.bal.x + .85, y: w.bal.y, z: w.bal.z - .3 }, { t: 'vent', x: w.bal.x - .85, y: w.bal.y, z: w.bal.z - .3 });
-  for (const l of lv) { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz); if (d < (l.t === 'light' ? 1.7 : 1.45) && Math.abs(l.y - p.y) < 1.2 && (l.t === 'down' || l.t === 'burn' || l.t === 'vent' || dx * fx + dz * fz > -.2 * d) && d < bd && !(l.t === 'light' && w.won) && !(l.t === 'down' && w.lift.y < K.LIFT.bot + .3)) { bd = d; best = l; } }
+  const lv = K.LEVERS.map((l, i) => ({ t: 'lever', i, x: l.x, y: l.y, z: l.z })).concat([{ t: 'down', x: K.LIFT.lever[0], y: w.lift.y, z: K.LIFT.lever[1] }, { t: 'light', x: K.CRYSTAL.x, y: K.CRYSTAL.y, z: K.CRYSTAL.z }, { t: 'sign', x: K.SIGN.x, y: K.SIGN.y, z: K.SIGN.z }, { t: 'fish', x: K.CRANE.lever[0], y: K.CRANE.lever[1], z: K.CRANE.lever[2] }]); if (inBasket(w, p)) lv.push({ t: 'burn', x: w.bal.x + .85, y: w.bal.y, z: w.bal.z - .3 }, { t: 'vent', x: w.bal.x - .85, y: w.bal.y, z: w.bal.z - .3 });
+  for (const l of lv) { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz); if (d < (l.t === 'light' ? 1.7 : 1.45) && Math.abs(l.y - p.y) < 1.2 && (l.t === 'down' || l.t === 'burn' || l.t === 'vent' || dx * fx + dz * fz > (l.t === 'fish' && p.hold ? .6 : -.2) * d) && d < bd && !(l.t === 'light' && w.won) && !(l.t === 'down' && w.lift.y < K.LIFT.bot + .3) && !(l.t === 'fish' && w.crane.mode !== 'idle')) { bd = d; best = l; } }
   if (best) return best; if (p.hold) return { t: 'drop' };
-  for (const o of w.items) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(Math.max(0, Math.abs(dx) - o.w), Math.max(0, Math.abs(dz) - o.w)), dd = Math.hypot(dx, dz), i = poolOf(o.x, o.z), wet = i >= 0 && o.y < w.L[i]; if (d > REACH - .3 || o.y > p.y + 1.7 || o.y < p.y - (wet ? 5.2 : 1.1)) continue; const s = dd - (dx * fx + dz * fz) / Math.max(dd, .01) * .8 - (o.y - p.y) * .15; if (dx * fx + dz * fz > -.35 * dd && s < bd) { bd = s; best = { t: 'lift', o, x: o.x, y: o.y, z: o.z }; } }
+  for (const o of w.items) { if (o.crane) continue; const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(Math.max(0, Math.abs(dx) - o.w), Math.max(0, Math.abs(dz) - o.w)), dd = Math.hypot(dx, dz), i = poolOf(o.x, o.z), wet = i >= 0 && o.y < w.L[i]; if (d > REACH - .3 || o.y > p.y + 1.7 || o.y < p.y - (wet ? 5.2 : 1.1)) continue; const s = dd - (dx * fx + dz * fz) / Math.max(dd, .01) * .8 - (o.y - p.y) * .15; if (dx * fx + dz * fz > -.35 * dd && s < bd) { bd = s; best = { t: 'lift', o, x: o.x, y: o.y, z: o.z }; } }
   return best;
 }
 // 放下的位置：面前一步，从胸口高度往下找第一个空位
 export function spot(w, S) { const p = w.p, o = p.hold; if (!o) return null; const fx = -Math.sin(p.dir), fz = -Math.cos(p.dir), d = PW + o.w + .25; for (const k of [1, 1.12, .86]) for (const y of [.95, .6, .3, .05]) { const b = { x: p.x + fx * d * k, y: p.y + y, z: p.z + fz * d * k, w: o.w - .01, h: o.h }; if (free(w, b, S, o) && !(Math.abs(b.x - p.x) < b.w + PW && Math.abs(b.z - p.z) < b.w + PW)) return b; } return null; }
+// 站在岸边往池子里放铁块，是往前抛出去的：落到池子中间，看得见是进了水还是进了船
+export const toss = (w, s) => { const p = w.p; return w.room === 1 && p.hold && p.hold.k === 'iron' && p.y > 59.5 && poolOf(s.x, s.z) === 0 ? [-Math.sin(p.dir) * 2.2, 1.5, -Math.cos(p.dir) * 2.2] : null; };
+export function land(w, S, s) { const v = toss(w, s), o = w.p.hold, h = 1 / 60; if (!v) return null; const b = { ...s, vx: v[0], vy: v[1], vz: v[2] }; for (let k = 0; k < 90; k++) { b.vy -= G * h; move(w, b, S, h, o); const i = poolOf(b.x, b.z); if (b.ground || i >= 0 && b.y + b.h * .5 < w.L[i]) return { x: b.x, z: b.z, w: b.w, gy: b.ground ? b.y : w.L[i], toss: 1 }; } return null; }
+// 池底往中间、往里低：沉下去的铁都滑到敞开的那块，靠着里面的墙排开。从岸上看得见，吊车也够得着
+function settleIn(w, o) {
+  const x0 = -2.35, x1 = -.35, zw = K.POOLS[0].rects[0][2] + .45; if (o.x > x1 && o.z < K.POOLS[0].rects[0][2] + .3) return; let vx = o.x < x0 ? 1.5 : o.x > x1 ? -1.5 : 0, vz = o.x > -3.6 && o.z > zw ? -1.2 : 0;
+  if (!vx && vz) for (const q of w.items) if (q !== o && q.k === 'iron' && !q.held && !q.crane && Math.abs(q.y - o.y) < .3 && q.z < o.z - .5 && o.z - q.z < .86 && Math.abs(q.x - o.x) < .83) { const L = q.x - .84 >= x0, R = q.x + .84 <= x1; o.go = o.go || (o.x < q.x ? L ? -1 : 1 : R ? 1 : -1); if (o.go < 0 ? L : R) vx = o.go; break; }      // 前面有一块挡着，就往旁边让
+  if (!vz) o.go = 0; if (vx) o.vx = vx; if (vz) o.vz = vz;
+}
 const zap = w => { const p = w.p; if (p.q > .12) emit(w, 'zap', { q: p.q }); p.q = 0; };
 function act(w, S) {
   const p = w.p, a = look(w); if (!a) return emit(w, 'nope');
@@ -103,8 +137,9 @@ function act(w, S) {
   if (a.t === 'down') { const l = w.lift; if (l.mode === 'lower') { l.mode = 'brake'; l.t = 0; } else if (l.mode === 'idle') { l.mode = 'lower'; l.t = 0; } return emit(w, 'lever', { i: 2 }); }
   if (a.t === 'burn' || a.t === 'vent') { const B = w.bal, up = a.t === 'burn'; if (up ? B.lv > 3 : B.lv < 1) return emit(w, 'nope'); B.lv += up ? 1 : -1; B[up ? 'fire' : 'vent'] = 1.6; return emit(w, a.t); }
   if (a.t === 'sign') { zap(w); w.sign = -w.sign; return emit(w, 'lever', { i: 3 }); }
+  if (a.t === 'fish') { w.crane.mode = 'start'; return emit(w, 'lever', { i: 4 }); }
   if (a.t === 'light') { w.won = true; w.wonT = 0; return emit(w, 'win'); }
-  if (a.t === 'drop') { const s = spot(w, S), o = p.hold; if (!s) return emit(w, 'nope'); Object.assign(o, { x: s.x, y: s.y, z: s.z, vx: p.vx * .3, vy: 0, vz: p.vz * .3, held: false, ground: null }); p.hold = null; return emit(w, 'drop', { o }); }
+  if (a.t === 'drop') { const s = spot(w, S), o = p.hold; if (!s) return emit(w, 'nope'); const t = toss(w, s), v = t || [p.vx * .3, 0, p.vz * .3]; Object.assign(o, { x: s.x, y: s.y, z: s.z, vx: v[0], vy: v[1], vz: v[2], held: false, ground: null }); p.hold = null; return emit(w, 'drop', { o, toss: !!t }); }
   a.o.held = true; a.o.ground = null; p.hold = a.o; emit(w, 'lift', { o: a.o });
 }
 
@@ -112,7 +147,7 @@ export function step(w, inp, dt = DT) {
   const p = w.p; w.t += dt; if (w.won) w.wonT += dt;
   // —— 机关 ——
   const on = K.PLATE0, over = [p, ...w.items].some(o => !o.held && Math.abs(o.x - on.x) < on.r + o.w * .5 && Math.abs(o.z - on.z) < on.r + o.w * .5 && o.y < on.y + .3 && o.y > on.y - .3); if (over !== !!w.press) { w.press = over; emit(w, over ? 'press' : 'release'); } w.plate = ap(w.plate, over ? 1 : 0, dt * 6); w.door = ap(w.door, over || w.room > 0 ? 1 : 0, dt * .9);
-  water(w, dt);
+  crane(w, dt); water(w, dt); w.under = w.room < 3 ? sunk(w).length : 0; { const fit = w.room === 1 && w.L[0] > K.NEED[1] - .004; if (fit !== !!w.fit) { w.fit = fit; if (fit) emit(w, 'fit'); } }      // 水涨过红线
   const mag = w.items.find(o => o.k === 'mag'), mp = p.hold === mag ? { x: p.x, y: p.y + .6, z: p.z } : { x: mag.x, y: mag.y + .35, z: mag.z };
   { // 小车：磁铁在车上，就被对面的铁柱拉过去
     const c = w.cart, C = K.CART, onC = p.hold === mag ? onTop(w, p, 'cart') : onTop(w, mag, 'cart'); if (onC) c.v = Math.max(-5, c.v - (1.1 + 12 / (1 + c.z - C.far)) * dt); else c.v = ap(c.v, c.z < C.near ? 1.3 : 0, dt * 3); c.z += c.v * dt; if (c.z <= C.far) { if (c.v < -.5) emit(w, 'bump'); c.z = C.far; c.v = Math.max(0, c.v); } if (c.z >= C.near) { c.z = C.near; c.v = Math.min(0, c.v); }
@@ -137,8 +172,8 @@ export function step(w, inp, dt = DT) {
   }
   const back = balloon(w, dt), ride = !back && inBasket(w, p); place(w, back); let S = solids(w);
   // 站在会动的东西上，跟着动
-  for (const b of [p, ...w.items]) { if (b.held) continue; const m = b.ground && b.ground.mov ? w.mov[b.ground.mov] : null; if (m) { b.x += m.dx; b.y += m.dy; b.z += m.dz; } else if (b === p && ride && !b.ground) { const q = w.mov.basket; b.x += q.dx; b.y += q.dy; b.z += q.dz; } else if (b.ground && b.ground.item && !b.ground.item.held) { let g = b.ground, k = 0; while (g && g.item && k++ < 5) g = g.item.ground; if (g && g.mov) { b.x += w.mov[g.mov].dx; b.y += w.mov[g.mov].dy; b.z += w.mov[g.mov].dz; } } }
-  for (const m of Object.values(w.mov)) for (const s of m.boxes) for (const b of [p, ...w.items]) if (!b.held && hit(b, s) && s.y1 - b.y < .6) { b.y = s.y1 + EPS; b.vy = Math.max(b.vy, 0); }
+  for (const b of [p, ...w.items]) { if (b.held || b.crane) continue; const m = b.ground && b.ground.mov ? w.mov[b.ground.mov] : null; if (m) { b.x += m.dx; b.y += m.dy; b.z += m.dz; } else if (b === p && ride && !b.ground) { const q = w.mov.basket; b.x += q.dx; b.y += q.dy; b.z += q.dz; } else if (b.ground && b.ground.item && !b.ground.item.held) { let g = b.ground, k = 0; while (g && g.item && k++ < 5) g = g.item.ground; if (g && g.mov) { b.x += w.mov[g.mov].dx; b.y += w.mov[g.mov].dy; b.z += w.mov[g.mov].dz; } } }
+  for (const m of Object.values(w.mov)) for (const s of m.boxes) for (const b of [p, ...w.items]) if (!b.held && !b.crane && hit(b, s) && s.y1 - b.y < .6) { b.y = s.y1 + EPS; b.vy = Math.max(b.vy, 0); }
   S = solids(w);
   // —— 小人 ——
   if (inp.act) act(w, S), S = solids(w);
@@ -168,11 +203,13 @@ export function step(w, inp, dt = DT) {
   { const g = p.ground, r = K.RUG; p.rub = 0; if (g && g.gnd) zap(w); else if (g && !g.item && Math.abs(p.y - r.y) < .05 && inR([r.x0, r.x1, r.z0, r.z1], p.x, p.z)) { p.rub = Math.hypot(p.vx, p.vz); const q = p.q; p.q = Math.min(1, p.q + p.rub * dt / 11); if (p.q >= 1 && q < 1) emit(w, 'full'); } if (p.sub > .3) p.q = 0; }
   // —— 东西 ——
   for (const o of w.items) {
-    if (o.held) { o.x = p.x; o.y = p.y + .6; o.z = p.z; continue; } const i = poolOf(o.x, o.z), deep = i >= 0 && o.y + o.h * .5 < w.L[i]; const v = beltUnder(w, o) || [0, 0], f = (o.ground ? 14 : .4) * dt; o.vx = ap(o.vx, v[0], f); o.vz = ap(o.vz, v[1], f);
-    const g = o.ground; if (g && g.x0 !== undefined && g.belt === undefined) { const ex = o.x < g.x0 ? -1 : o.x > g.x1 ? 1 : 0, ez = o.z < g.z0 ? -1 : o.z > g.z1 ? 1 : 0; if (ex) o.vx = ex * 1.3; if (ez) o.vz = ez * 1.3; }
+    if (o.held) { o.x = p.x; o.y = p.y + .6; o.z = p.z; continue; } if (o.crane) continue; const i = poolOf(o.x, o.z), deep = i >= 0 && o.y + o.h * .5 < w.L[i]; const v = beltUnder(w, o) || [0, 0], f = (o.ground ? 14 : .4) * dt; o.vx = ap(o.vx, v[0], f); o.vz = ap(o.vz, v[1], f);
+    const g = o.ground, q = o.sup; if (g && q && g.x0 !== undefined && g.belt === undefined) { const ex = o.x < q[0] ? -1 : o.x > q[1] ? 1 : 0, ez = o.z < q[2] ? -1 : o.z > q[3] ? 1 : 0;      // 重心悬在外面就滑下去；搭在两样东西中间就稳住
+    if (ex) o.vx = ex * 1.3; if (ez) o.vz = ez * 1.3; }
+    if (deep && i === 0 && g && g.y1 === K.POOLS[0].floor) settleIn(w, o);
     o.vy -= G * (deep ? .8 : 1) * dt; if (deep) { o.vy *= Math.exp(-dt * 4.5); if (!o.wet) emit(w, 'splash', { o, v: 6 }); } o.wet = deep; if (o.k === 'mag' && inPipe(o.x, o.z) && o.y < K.PIPE.top - .4 && o.vy < 0) o.vy += -o.vy * G / 2.8 * dt;
-    const a = !o.ground, vy = o.vy; move(w, o, S, dt, o); if (o.ground && a && vy < -1.5) emit(w, 'thud', { o, v: -vy }); if (o.box) Object.assign(o.box, { x0: o.x - o.w, x1: o.x + o.w, y0: o.y, y1: o.y + o.h, z0: o.z - o.w, z1: o.z + o.w });
-    const lim = o.room === 7 ? 44 : o.room < 3 ? 50 : w.room < 5 && !inPipe(o.x, o.z) ? 50 : 30; if (o.y < lim) { [o.x, o.y, o.z] = o.k === 'mag' && w.room >= 5 ? [2, 37.6, -78.6] : o.room === 2 ? [1.5, w.fl.barge1.y + 2.6, -41] : o.home; o.vx = o.vy = o.vz = 0; }
+    const a = !o.ground, vy = o.vy; move(w, o, S, dt, o); if (o.ground && o.ground.x0 !== undefined) { const W = o.w + .03, u = o.sup = [1e9, -1e9, 1e9, -1e9]; for (const s of each(S)) if (s.item !== o && s.y1 <= o.y + .06 && s.y1 > o.y - .14 && o.x + W > s.x0 && o.x - W < s.x1 && o.z + W > s.z0 && o.z - W < s.z1) { u[0] = Math.min(u[0], s.x0); u[1] = Math.max(u[1], s.x1); u[2] = Math.min(u[2], s.z0); u[3] = Math.max(u[3], s.z1); } } else o.sup = null; if (o.ground && a && vy < -1.5) emit(w, 'thud', { o, v: -vy }); if (o.box) Object.assign(o.box, { x0: o.x - o.w, x1: o.x + o.w, y0: o.y, y1: o.y + o.h, z0: o.z - o.w, z1: o.z + o.w });
+    const lim = o.room === 7 ? 44 : o.room < 3 ? 50 : w.room < 5 && !inPipe(o.x, o.z) ? 50 : 30; if (o.y < lim) { [o.x, o.y, o.z] = o.k === 'mag' && w.room >= 5 ? [2, 37.6, -78.6] : o.room === 2 ? [1.5, w.fl.barge1.y + 2.6, -40.6] : o.home; o.vx = o.vy = o.vz = 0; }
   }
   // —— 走到哪一段了；掉下去就回到刚才站稳的地方 ——
   const r = w.room, Z = p.z; if (r === 0 && Z < -23.6) w.room = 1; if (r === 1 && Z < -35.9 && p.x > .2) w.room = 2; if (r === 2 && Z < -49.6) w.room = 3; if (r === 3 && Z < -70.2 && p.y > 57) w.room = 4; if (r === 4 && p.y < 40 && Z < -77.1) w.room = 5; if (r === 5 && onTop(w, p, 'lift') && w.lift.y > K.LIFT.bot + .5) w.room = 6; if (r === 6 && Z < -90.4 && p.y > 46.8) w.room = 7; if (r === 7 && w.lift.y < 45 && onTop(w, p, 'lift')) w.room = 6; if (r === 7 && p.y > 51.3 && Z < -120.1 && p.ground) w.room = 8; if (w.room !== r) emit(w, 'room', { r: w.room });

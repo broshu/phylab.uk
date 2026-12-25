@@ -10,10 +10,10 @@ const v3 = () => ({ value: new T.Vector3() }), cl = () => ({ value: new T.Color(
 export const U = {
   uTime: f(), uBeat: f(), uPulse: f(), uS: f(), uCam: v3(), uSun: v3(), uSunC: cl(), uZen: cl(), uMid: cl(), uHor: cl(), uGnd: cl(), uFogA: cl(), uFogB: cl(), uFog: { value: new T.Vector4(.0006, .012, 0, 1) },
   uFlash: f(), uFlashP: v3(), uFlashC: { value: col('#9db8ff') }, uAcc: cl(), uAmbTop: cl(), uAmbBot: cl(), uHero: v3(), uHeroC: cl(), uCoreP: v3(), uCoreC: cl(), uWet: f(), tFbm: { value: null }, tGrd: { value: null }, tZ: { value: null }, uFr: f(), uDt: f(.0167), tVol: { value: null }, uSky: { value: new T.Vector4(0, 0, 0, 1) },
-  uPool: { value: [new T.Vector4(), new T.Vector4()] }, uLv: { value: new T.Vector2(-99, -99) }, uCut: f(1), uBt: { value: [new T.Vector4(), new T.Vector4()] }, uBy: { value: new T.Vector2() }
+  uPool: { value: [new T.Vector4(), new T.Vector4()] }, uLv: { value: new T.Vector2(-99, -99) }, uCut: f(1), uHk: f(0), uBt: { value: [new T.Vector4(), new T.Vector4()] }, uBy: { value: new T.Vector2() }
 };
 export const LIB = /* glsl */`
-uniform float uTime,uBeat,uPulse,uS,uFlash,uWet; uniform vec3 uCam,uSun,uSunC,uFogA,uFogB,uFlashP,uFlashC,uAcc,uAmbTop,uAmbBot,uHero,uHeroC,uCoreP,uCoreC; uniform vec4 uFog,uPool[2],uBt[2]; uniform vec2 uLv,uBy; uniform float uCut,uDt,uFr; uniform sampler2D tFbm,tGrd;
+uniform float uTime,uBeat,uPulse,uS,uFlash,uWet; uniform vec3 uCam,uSun,uSunC,uFogA,uFogB,uFlashP,uFlashC,uAcc,uAmbTop,uAmbBot,uHero,uHeroC,uCoreP,uCoreC; uniform vec4 uFog,uPool[2],uBt[2]; uniform vec2 uLv,uBy; uniform float uCut,uHk,uDt,uFr; uniform sampler2D tFbm,tGrd;
 #define SAT(x) clamp(x,0.,1.)
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -21,15 +21,15 @@ vec3 aerial(vec3 c,vec3 wp){vec3 d=wp-uCam;float L=length(d);vec3 v=d/max(L,1e-3
   float a=uFog.x*e*(abs(y*L)<1e-3?L:(1.-exp(-clamp(y*L,-30.,30.)))/y);float F=1.-exp(-min(a,20.));float s=pow(SAT(dot(v,uSun)),5.);return mix(c,mix(uFogA,uFogB,s)+uFlashC*uFlash*.18,F*uFog.w);}
 // 挡在镜头和小人之间的东西，挖一个洞
 float dth_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))+uFr);}
-bool hid_(vec3 p,vec2 fc){float n=length(p-uCam);if(p.y<uHero.y-.42)return n<.5;float q=dth_(fc);if(smoothstep(1.75,1.15,n)*uCut>q)return true;vec3 d=uHero-uCam;float L=length(d);d/=L;float t=dot(p-uCam,d);if(t<=0.||t>L-1.)return false;float r=length(p-uCam-d*t);return smoothstep(1.05,1.05-.18*t/L,r)*smoothstep(L-1.,L-1.7,t)*uCut>q;}
+bool hid_(vec3 p,vec2 fc){float n=length(p-uCam);if(p.y<uHero.y-.42)return n<.5;float q=dth_(fc);if(smoothstep(1.75,1.15,n)*uCut>q)return true;vec3 d=uHero-uCam;float L=length(d);d/=L;float t=dot(p-uCam,d);L-=uHk;if(t<=0.||t>L-1.)return false;float r=length(p-uCam-d*t);return smoothstep(1.05,1.05-.18*t/L,r)*smoothstep(L-1.,L-1.7,t)*uCut>q;}
 // 自己会动的东西（草叶、围巾、旗）这一帧在屏幕上挪了多少，编成一个数写进画面的第四个通道；多帧累积时照着它找上一帧的位置
 float mot_(vec2 v){vec2 k=sign(v)*floor(84.*sqrt(min(abs(v)/.008,1.))+.5)+84.;float n=k.x+169.*k.y,s=n<14336.?1.:-1.;n-=n<14336.?0.:14336.;float e=floor(n/1024.);return s*exp2(1.+e)*(1.+(n-e*1024.+.25)/1024.);}
-// 船舱里面：没有水（uBt 船的范围，uBy 船底高度）
-bool dry_(vec3 p,float m){for(int i=0;i<2;i++){vec4 b=uBt[i];if(p.x>b.x+m&&p.x<b.y-m&&p.z>b.z+m&&p.z<b.w-m&&p.y>uBy[i]+.2)return true;}return false;}
+// 船舱里面没有水。uBt：船的中心和半长、半宽；uBy：船底高度。船壳形状要和 view.js 的 HULL 一致
+bool dry_(vec3 p,float m){for(int i=0;i<2;i++){vec4 b=uBt[i];float s=abs(p.x-b.x)/b.z;if(s>=1.)continue;float v=(p.y-uBy[i])/1.95,f=.80+.20*sin(SAT(v)*1.5708);if(v>.12&&abs(p.z-b.y)<b.w*1.06*(1.-pow(s,5.))*f-m)return true;}return false;}
 // 水面以下：颜色变青，底上有晃动的光纹
-vec3 wet_(vec3 c,vec3 p){for(int i=0;i<2;i++){vec4 q=uPool[i];float d=uLv[i]-p.y;if(d<=0.||p.x<q.x-.02||p.x>q.y+.02||p.z<q.z-.02||p.z>q.w+.02||dry_(p,.095))continue;vec3 v=normalize(p-uCam);float L=d/max(abs(v.y),.28)+d*.5;vec2 k=p.xz*.23;float a=texture(tFbm,k+uTime*.021).g,b=texture(tFbm,k*1.35-uTime*.017+.4).g;float ca=pow(SAT(1.-abs(a-b)*3.2),7.);c+=c*uSunC*ca*.22*exp(-d*.55);c=c*exp(-L*vec3(.46,.11,.09))+vec3(.012,.105,.12)*(uAmbTop*1.4+uSunC*.09)*(1.-exp(-L*.42));}return c;}
+vec3 wet_(vec3 c,vec3 p){for(int i=0;i<2;i++){vec4 q=uPool[i];float d=uLv[i]-p.y;if(d<=0.||p.x<q.x-.02||p.x>q.y+.02||p.z<q.z-.02||p.z>q.w+.02||dry_(p,.07))continue;vec3 v=normalize(p-uCam);float L=d/max(abs(v.y),.28)+d*.5;vec2 k=p.xz*.23;float a=texture(tFbm,k+uTime*.021).g,b=texture(tFbm,k*1.35-uTime*.017+.4).g;float ca=pow(SAT(1.-abs(a-b)*3.2),7.);c+=c*uSunC*ca*.22*exp(-d*.55);c=c*exp(-L*vec3(.46,.11,.09))+vec3(.012,.105,.12)*(uAmbTop*1.4+uSunC*.09)*(1.-exp(-L*.42));}return c;}
 `;
-const SHARE = ['uTime', 'uBeat', 'uPulse', 'uS', 'uFlash', 'uWet', 'uCam', 'uSun', 'uSunC', 'uFogA', 'uFogB', 'uFlashP', 'uFlashC', 'uAcc', 'uAmbTop', 'uAmbBot', 'uHero', 'uHeroC', 'uCoreP', 'uCoreC', 'uFog', 'tFbm', 'uPool', 'uLv', 'uCut', 'uBt', 'uBy', 'uDt', 'uFr', 'tGrd'];
+const SHARE = ['uTime', 'uBeat', 'uPulse', 'uS', 'uFlash', 'uWet', 'uCam', 'uSun', 'uSunC', 'uFogA', 'uFogB', 'uFlashP', 'uFlashC', 'uAcc', 'uAmbTop', 'uAmbBot', 'uHero', 'uHeroC', 'uCoreP', 'uCoreC', 'uFog', 'tFbm', 'uPool', 'uLv', 'uCut', 'uHk', 'uBt', 'uBy', 'uDt', 'uFr', 'tGrd'];
 export const shared = extra => { const o = {}; for (const k of SHARE) o[k] = U[k]; return Object.assign(o, extra); };
 
 // 给内置 PBR 材质加上：世界坐标、空气透视、自定义颜色/发光/粗糙度/凹凸/顶点变形
