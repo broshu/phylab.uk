@@ -46,7 +46,7 @@ vec3 sky(vec3 d,float hq){
       vec3 cl=mix(uZen*.6,mix(uHor,uFogB,.4)*1.15,lit*.75)*(0.55+.6*den);float fl=0.;for(int i=0;i<3;i++){float fi=float(i),tt=uTime*(.7+.23*fi)+fi*7.;float k=floor(tt),ph=fract(tt);vec2 c0=(vec2(h11(k+fi*31.),h11(k*1.7+fi*13.))-.5)*7.;fl+=step(.45,h11(k*3.1+fi))*exp(-ph*9.)*(.6+.4*sin(ph*70.))*exp(-dot(q-c0,q-c0)*.9);}
       cl+=(uFlashC*(fl*1.5+uFlash*.7)+uAcc*.05)*(.25+den*.9)*(.4+.8*n2);cl+=uCoreC*.05*exp(-R*1.3)*(1.4-den);c=mix(c,cl,uSky.z*smoothstep(-.02,.16,d.y));}
   // 极光
-  if(uSky.y>.01&&d.y>.04){vec3 A=vec3(0.);for(int i=0;i<14;i++){float fi=float(i)/14.,h=1.1+fi*1.5;vec2 q=d.xz/d.y*h;float w=F2(q*.028+vec2(uTime*.0022,0.),1.),l=F2(vec2(q.x*.045+w*.55,q.y*.02+w*.3+uTime*.0011),0.);float rb=smoothstep(.055,0.,abs(l-.52))*smoothstep(.32,.62,F2(q*.017+.4,2.));float ray=.55+.75*F2(vec2(q.x*.34+w*2.,q.y*.10),0.);A+=mix(vec3(.12,1.,.55),vec3(.45,.25,1.),smoothstep(.12,.85,fi))*rb*ray*exp(-fi*2.1);}c+=A*.19*uSky.y*smoothstep(.04,.3,d.y)*(1.-smoothstep(.75,1.,d.y)*.4);}
+  if(uSky.y>.01&&d.y>.04){vec3 A=vec3(0.);float j_=dth_(gl_FragCoord.xy);for(int i=0;i<14;i++){float fi=(float(i)+j_)/14.,h=1.1+fi*1.5;vec2 q=d.xz/d.y*h;float w=F2(q*.028+vec2(uTime*.0022,0.),1.),l=F2(vec2(q.x*.045+w*.55,q.y*.02+w*.3+uTime*.0011),0.);float rb=smoothstep(.055,0.,abs(l-.52))*smoothstep(.32,.62,F2(q*.017+.4,2.));float ray=.55+.75*F2(vec2(q.x*.34+w*2.,q.y*.10),0.);A+=mix(vec3(.12,1.,.55),vec3(.45,.25,1.),smoothstep(.12,.85,fi))*rb*ray*exp(-fi*2.1);}c+=A*.19*uSky.y*smoothstep(.04,.3,d.y)*(1.-smoothstep(.75,1.,d.y)*.4);}
   return c;}
 `;
 export const skyU = { uZen: U.uZen, uMid: U.uMid, uHor: U.uHor, uGnd: U.uGnd, uSky: U.uSky };

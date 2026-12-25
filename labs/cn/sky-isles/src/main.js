@@ -16,14 +16,14 @@ const canvas = $('#c'), sorry = () => { document.body.dataset.s = 'load'; $('#lo
 let R; try { R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) { sorry(); throw e; }
 R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.autoClear = false; R.setPixelRatio(1);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(52, 1.6, .12, 9000), post = new Post(R), snd = new Sound();
-const SH = 27, sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .045; { const c = sun.shadow.camera; c.left = c.bottom = -SH; c.right = c.top = SH; c.near = 5; c.far = 260; } scene.add(sun, sun.target);
+const SH = 27, sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .045; sun.shadow.radius = 1.6; { const c = sun.shadow.camera; c.left = c.bottom = -SH; c.right = c.top = SH; c.near = 5; c.far = 260; } scene.add(sun, sun.target);
 let sky, land, view, hero, w = create(0), skyT = 0, state = 'load', paused = false, touch = false;
 
 // 不长草的地方：[岛, x0, x1, z0, z1]
 const AV = [[0, -1.7, 1.7, -17, -12.6], [0, 4.4, 6.6, -5.1, -2.9], [0, 8.3, 10.9, -10.4, -8.4], [0, 10.6, 11.9, -7.8, -6.6], [0, -12.4, -11.2, -2.6, -1.4], [0, -11.8, -10.2, -.4, .8], [0, -9.9, -8.5, 2.8, 4.2], [1, -3, 4, -91.5, -84.5], [1, -4.4, -3.8, -87.7, -87.1], [1, 4.8, 5.4, -88.9, -88.3], [1, .3, 3.7, -77.4, -73.6], [1, 9.1, 12.9, -89.9, -86.1], [1, 7.8, 9.6, -91.5, -89.7], [1, 12.9, 14.7, -91.5, -89.7], [1, 7.8, 9.6, -100.2, -98.4], [1, 12.9, 14.7, -100.2, -98.4], [1, -10.4, -8.6, -91.8, -87.6], [1, 6.2, 8.6, -79, -77.8], [1, -2.7, -2.1, -93.5, -92.9], [2, 9.2, 13.4, -112.6, -108.5], [2, 9.5, 13.1, -118.4, -114.8], [2, 7, 15.6, -129.3, -119.7], [2, 14.1, 14.9, -115.8, -115], [2, 3, 4.2, -127.2, -126], [3, 55, 59.8, -185.8, -181], [3, 53, 54.2, -179.8, -178.6]];
 const avoid = (i, x, z, m) => AV.some(a => a[0] === i && x > a[1] - m && x < a[2] + m && z > a[3] - m && z < a[4] + m) || (i === 0 && Math.abs(x + Math.sin(z * .5) * .5) < .55 + m && z < 9.5 && z > -13 && Math.sin(z * 2.3 + x * 5) > -.55);
 export async function load(tick) {
-  await makeNoise(p => tick(p * .40)); sky = makeSky(R); scene.add(sky.mesh); await tick(.46); land = new Land(scene, avoid); land.gd = { 极致: 1, 高: .7, 流畅: .4 }[qn]; await tick(.64); view = new View(scene); await tick(.76); hero = new Walker(scene); await tick(.80);
+  await makeNoise(p => tick(p * .40)); sky = makeSky(R); scene.add(sky.mesh); await tick(.46); land = new Land(scene, avoid); land.gd = Q[qn].gd; await tick(.64); view = new View(scene); await tick(.76); hero = new Walker(scene); await tick(.80);
 }
 
 // ———————————— 镜头 ————————————
@@ -46,7 +46,7 @@ function cine() { // 剧情镜头：{ p 位置, t 看向, fov, w 占多少 }
   return null;
 }
 function camera(dt) {
-  const p = w.p, z = zone(), cut = C.cut; C.cut = false;
+  const p = w.p, z = zone(), cut = C.cut; C.cut = false; if (cut) C.snap = true;
   if (z[0] !== C.zk || cut) { C.zk = z[0]; C.ease = 1.5; if (cut) { C.pitch = z[1] * D; C.dist = z[2] * C.zoom; C.yaw = p.dir; C.man = 9; } }
   C.man += dt; const pipe = C.zk === 'pipe'; if (C.ease > 0 && C.man > .25 || pipe) { C.ease -= dt; C.pitch += (z[1] * D - C.pitch) * ease(dt, pipe ? 5 : 3.2); }
   if (z[3] !== undefined && !C.moving && C.man > 1.2) C.yaw += wrap(z[3] - C.yaw) * ease(dt, 1.5);      // 升降机里站定后，镜头转到看得见表盘的一面
@@ -70,14 +70,22 @@ function light() { // 影子跟着小人走；按影子贴图的格子对齐，�
 }
 let ld = 0, mark = null, flash = 0;
 export function tickWorld(dt, o = {}) { // 根据 w 更新画面里的一切
-  C.t += dt; C.dt = dt; U.uTime.value = o.time ?? U.uTime.value + dt; const to = skyTo(); skyT = o.cut ? to : skyT + clamp(to - skyT, -dt * .3, dt * (w.won ? .3 : .045)); setSky(skyT); w.sky = skyT; { const q = w.p.q || 0; flash = Math.max(0, flash - dt * 5); U.uHeroC.value.setRGB(1, .80, .48).multiplyScalar(.10 * sm(.7, 2, skyT) * (1 - q)); U.uHeroC.value.r += .10 * q + flash * 1.6; U.uHeroC.value.g += .22 * q + flash * 2.2; U.uHeroC.value.b += .42 * q + flash * 3; if (w.p.rub > 1.5 && state === 'play' && Math.random() < dt * 26) view.burst(V(w.p.x + (Math.random() - .5) * .4, w.p.y + .08, w.p.z + (Math.random() - .5) * .4), 2, col('#9fd4ff', 1.6), 1.6, { up: 1, life: .3, size: .05 }); else if (q > .3 && Math.random() < dt * 5 * q) view.burst(V(w.p.x + (Math.random() - .5) * .7, w.p.y + .3 + Math.random() * .8, w.p.z + (Math.random() - .5) * .7), 3, col('#9fd4ff', 1.5), .9, { life: .25, size: .045 }); } const env = sky.env(skyT); if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = .55;
+  C.t += dt; C.dt = dt; { const t = o.time ?? U.uTime.value + dt; U.uDt.value = clamp(t - U.uTime.value, 0, .05); U.uTime.value = t; } const to = skyTo(); skyT = o.cut ? to : skyT + clamp(to - skyT, -dt * .3, dt * (w.won ? .3 : .045)); setSky(skyT); w.sky = skyT; { const q = w.p.q || 0; flash = Math.max(0, flash - dt * 5); U.uHeroC.value.setRGB(1, .80, .48).multiplyScalar(.10 * sm(.7, 2, skyT) * (1 - q)); U.uHeroC.value.r += .10 * q + flash * 1.6; U.uHeroC.value.g += .22 * q + flash * 2.2; U.uHeroC.value.b += .42 * q + flash * 3; if (w.p.rub > 1.5 && state === 'play' && Math.random() < dt * 26) view.burst(V(w.p.x + (Math.random() - .5) * .4, w.p.y + .08, w.p.z + (Math.random() - .5) * .4), 2, col('#9fd4ff', 1.6), 1.6, { up: 1, life: .3, size: .05 }); else if (q > .3 && Math.random() < dt * 5 * q) view.burst(V(w.p.x + (Math.random() - .5) * .7, w.p.y + .3 + Math.random() * .8, w.p.z + (Math.random() - .5) * .7), 3, col('#9fd4ff', 1.5), .9, { life: .25, size: .045 }); } const env = sky.env(skyT); if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = .55;
   mark = null; if (w.p.hold && (state === 'play')) { const S = solids(w), s = spot(w, S); if (s) mark = { ...s, gy: under(s, S) }; }
   hero.update(w, dt, { land: ld, moving: C.moving, cheer: w.won && w.wonT > .6 }); ld = 0; camera(dt); view.update(w, dt, hero, mark); land.update(w, cam.position); light(); if (o.cut || ++C.n % 2 === 0 || !C.n) pickAll(cam);
-  const F = post.F; F.uCA.value = .0028; F.uVig.value = .85; C.fade = Math.max(0, C.fade - dt * 1.9); F.uFade.value.set(...C.fc, sm(0, 1, C.fade));
+  track(o.cut || C.snap); const F = post.F; F.uVig.value = .5; C.fade = Math.max(0, C.fade - dt * 1.9); F.uFade.value.set(...C.fc, sm(0, 1, C.fade));
 }
 C.n = 0;
 const under = (b, S) => { let y = -99; for (const L of [K.STATIC, S]) for (const s of L) if (s.item !== w.p.hold && b.x + b.w > s.x0 && b.x - b.w < s.x1 && b.z + b.w > s.z0 && b.z - b.w < s.z1 && s.y1 < b.y + .02 && s.y1 > y) y = s.y1; for (const i of K.ISLES) if (K.onIsle(i, b.x, b.z) && i.y < b.y + .02 && i.y > y) y = i.y; K.POOLS.forEach((p, i) => { if (p.rects.some(r => b.x > r[0] && b.x < r[1] && b.z > r[2] && b.z < r[3]) && w.L[i] > y && w.L[i] < b.y + .3) y = w.L[i]; }); return y; };
-export const draw = (cut = false) => post.render(scene, cam, { rays: 1, blur: .28 * clamp(.0167 / (C.dt || .0167), .15, 1.6), heroDist: cam.position.distanceTo(hero.head), bloom: .19, exp: exposure * .88, flare: .7, cut });
+// 会动的大件这一帧各挪了多少：画面是前面几十帧叠起来的，叠的时候要跟着它们走，才不会拖影
+const HP = new T.Matrix4(), HM = { m: new T.Matrix4(), c: new T.Vector4() }, BX = new Map(); let boxes = [];
+function track(cut) {
+  const M = hero.bodyG.matrixWorld; HM.m.copy(M).invert().premultiply(HP); if (cut) HM.m.identity(); HP.copy(M); HM.c.set(w.p.x, hero.a.y, w.p.z, .56); boxes = [];
+  const q = (k, g, x, y0, y1, z) => { g.updateMatrixWorld(); const m = g.matrixWorld, p = g.position; let b = BX.get(k); if (!b) BX.set(k, b = { a: V(), b: V(), m: new T.Matrix4(), p: m.clone() }); const go = !cut && g.visible && !b.p.equals(m); if (go) { b.m.copy(m).invert().premultiply(b.p); b.a.set(p.x - x, p.y + y0, p.z - z); b.b.set(p.x + x, p.y + y1, p.z + z); boxes.push(b); } b.p.copy(m); };
+  for (const [id, g] of view.it) q('i' + id, g, .46, -.46, .62, .46); const D = K.DOOR0; view.barge.forEach((g, i) => { const B = K.BARGES[i]; q('b' + i, g, (B.x1 - B.x0) / 2 + .32, -.1, 4.4, (B.z1 - B.z0) / 2 + .32); }); q('raft', view.raft, 1.25, -.1, .7, 1.2); q('door', view.door, (D.x1 - D.x0) / 2, 0, D.h, .34); q('cart', view.cart, 1.34, K.CART.y - .75, K.CART.y + .03, 1.34); q('lift', view.lf, 1.56, -.36, 2.5, 1.56); view.hd.forEach((g, i) => q('hd' + i, g, .76, -.16, .16, 1.5)); q('mill', view.mill, 3.7, -3.7, 3.7, .32); q('bal', view.bal, 4.7, -.1, 14.8, 4.7);
+}
+export const draw = (cut = false) => { post.render(scene, cam, { rays: 1, bloom: .19, exp: exposure * .88, flare: .7, cut: cut || C.snap, hero: HM, boxes }); C.snap = false; };
+const still = () => { if (state === 'load' || !view) return; U.uDt.value = 0; C.snap = true; for (let i = 0; i < 12; i++) draw(); };      // 暂停时改画质、改窗口：画一张清楚的停在那里
 
 // ———————————— 流程 ————————————
 const store = { get() { try { return JSON.parse(localStorage.getItem('sky-isles')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('sky-isles', JSON.stringify({ ...store.get(), ...v })); } catch { } } };
@@ -155,23 +163,25 @@ function moveIn() { let x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + joy.x +
 
 // —— 按钮 ——
 function mute() { snd.mute(!snd.muted); for (const e of $$('.bSnd')) e.textContent = snd.muted ? '声音 关' : '声音 开'; }
-const Q = { 极致: { s: 1, d: 2, ms: 12.5, c: 640 }, 高: { s: .85, d: 1.5, ms: 9, c: 520 }, 流畅: { s: .7, d: 1.25, ms: 6, c: 400 } }; let qn = Object.keys(Q)[+qs.get('q') || 0] || '极致';
-function quality(n) { qn = n; if (land) land.gd = { 极致: 1, 高: .7, 流畅: .4 }[n]; post.cloudW = Q[n].c; perf.k = 1; perf.back = 3; perf.lat = []; for (const e of $$('.bQ')) e.textContent = '画质 ' + n; resize(); }
+// lo：清晰度尽量不低于这个比例，宁可帧数低一点；ms：显卡有余力时按每帧这么多毫秒挑清晰度；slow：为了保住 lo，每帧最多放宽到这么久；min：再慢也不低于；d：最大像素比；c：云的宽度；sh：影子贴图；gd：草的密度
+const Q = { 极致: { lo: .67, ms: 14, slow: 28, min: .5, d: 2, c: 720, sh: 3072, gd: 1 }, 高: { lo: .6, ms: 13, slow: 20, min: .42, d: 1.6, c: 600, sh: 2048, gd: .7 }, 流畅: { lo: .5, ms: 11, slow: 15, min: .36, d: 1.3, c: 480, sh: 2048, gd: .4 } }; let qn = Object.keys(Q)[+qs.get('q') || 0] || '极致';
+function quality(n) { qn = n; const q = Q[n]; if (land) land.gd = q.gd; post.cloudW = q.c; const S = sun.shadow; if (S.mapSize.x !== q.sh) { S.mapSize.set(q.sh, q.sh); S.map?.dispose(); S.map = null; } perf.hold = 2; perf.lat = []; perf.fi = []; for (const e of $$('.bQ')) e.textContent = '画质 ' + n; resize(); }
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => { });
 $('#rooms').innerHTML = K.ROOMS.map((r, i) => `<button data-r="${i}"><b>${NUM[i]}</b>${r.name}</button>`).join(''); for (const e of $$('#rooms button')) e.onclick = () => { snd.wake(); snd.sfx('ui'); start(+e.dataset.r); };
 $('#go').onclick = () => { snd.wake(); snd.sfx('ui'); start(store.get().room || 0); }; $('#again').onclick = () => { snd.sfx('ui'); store.set({ room: 0 }); start(0); }; $('#resume').onclick = () => pause(false); $('#redo').onclick = () => { pause(false); again(); }; for (const e of $$('.home')) e.onclick = menu; $('#bPause').onclick = e => { e.currentTarget.blur(); pause(true); };
-for (const e of $$('.bSnd')) e.onclick = () => { snd.wake(); mute(); }; for (const e of $$('.bQ')) e.onclick = () => { const k = Object.keys(Q); quality(k[(k.indexOf(qn) + 1) % 3]); if (paused) { tickWorld(.001); draw(true); } }; for (const e of $$('.bFull')) { if (!document.documentElement.requestFullscreen) e.hidden = true; e.onclick = full; } document.addEventListener('fullscreenchange', () => { for (const e of $$('.bFull')) e.textContent = document.fullscreenElement ? '退出全屏' : '全屏'; });
+for (const e of $$('.bSnd')) e.onclick = () => { snd.wake(); mute(); }; for (const e of $$('.bQ')) e.onclick = () => { const k = Object.keys(Q); quality(k[(k.indexOf(qn) + 1) % 3]); }; for (const e of $$('.bFull')) { if (!document.documentElement.requestFullscreen) e.hidden = true; e.onclick = full; } document.addEventListener('fullscreenchange', () => { for (const e of $$('.bFull')) e.textContent = document.fullscreenElement ? '退出全屏' : '全屏'; });
 
 // ———————————— 画质 ————————————
 function resize() {
-  const W = innerWidth, H = innerHeight; rot = touch && H > W; const x = rot ? H : W, y = rot ? W : H, a = $('#app').style; a.width = x + 'px'; a.height = y + 'px'; a.setProperty('--short', W + 'px'); document.body.classList.toggle('rot', rot); document.body.classList.toggle('low', y <= 460); const d = Math.min(devicePixelRatio || 1, Q[qn].d, Math.sqrt(5.6e6 / (x * y))); R.setSize(Math.round(x * d), Math.round(y * d), false); cam.aspect = x / y; post.samples = d >= 1.4 ? 2 : 4; post.W = canvas.width; post.H = canvas.height; post.dirty = true; fit();
+  const W = innerWidth, H = innerHeight; rot = touch && H > W; const x = rot ? H : W, y = rot ? W : H, a = $('#app').style; a.width = x + 'px'; a.height = y + 'px'; a.setProperty('--short', W + 'px'); document.body.classList.toggle('rot', rot); document.body.classList.toggle('low', y <= 460); const d = Math.min(devicePixelRatio || 1, Q[qn].d, Math.sqrt(5.6e6 / (x * y))); R.setSize(Math.round(x * d), Math.round(y * d), false); cam.aspect = x / y; post.W = canvas.width; post.H = canvas.height; post.dirty = true; fit(); if (paused) still();
 }
 addEventListener('resize', resize);
 // 载入时在最重的场面实测画一帧要多久，算出这台设备画得起多少像素；玩的时候再按显卡真正画完一帧的时间微调
 const gl = R.getContext(), px4 = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4), FIX = +qs.get('scale') || 0;
-const perf = { a: 3, c: 5, k: 1, lat: [], n: 0, hold: 0, back: 3, up: false };      // 一帧 ≈ a + c × 百万像素（毫秒）；k 是运行中的修正
-const mpx = () => canvas.width * canvas.height / 1e6, model = () => Math.max(.25, Q[qn].ms - perf.a) / perf.c;
-function fit() { const q = Q[qn], s = FIX || clamp(Math.sqrt(perf.k * model() / mpx()), .38, q.s); if (Math.abs(s - post.scale) > .015 || post.dirty) { post.scale = s; post.dirty = false; post.alloc(); } }
+const perf = { a: 5, c: 5, lat: [], fi: [], n: 0, hold: 0 };      // 一帧 ≈ a + c × 内部画面的百万像素（毫秒）
+const mpx = () => canvas.width * canvas.height / 1e6, want = ms => Math.sqrt(Math.max(.02, (ms - perf.a) / perf.c) / mpx());
+const pick = () => { const q = Q[qn], a = want(q.ms); return clamp(a >= q.lo ? a : Math.max(Math.min(q.lo, want(q.slow)), Math.min(q.min, want(q.slow * 1.5))), .34, 1); };
+function fit() { const s = FIX || pick(); if (post.dirty || Math.abs(s - post.scale) > .02) { post.scale = s; post.dirty = false; post.alloc(); } }
 async function warm(tick) { // 把所有东西画一遍，提前编译着色器、上传模型，正式玩的时候才不会卡
   const vis = [], cull = []; tickWorld(.016, { cut: true }); scene.traverse(o => { if (!o.visible) { vis.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
   try { await Promise.race([R.compileAsync(scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn(e); } await tick(.86); const s = post.scale; post.scale = .12; post.alloc(); draw(true); await tick(.89); draw(true); done(); post.scale = s; post.alloc(); vis.forEach(o => o.visible = false); cull.forEach(o => o.frustumCulled = true); await tick(.91);
@@ -180,21 +190,21 @@ async function calibrate(tick) {
   if (FIX) return; const mp = mpx(), t0 = performance.now(), B = [0, 1, 2, 5, 6]; let worst = 0, at = 1, n = 0; const set = s => { post.scale = s; post.alloc(); return mp * s * s; };
   const cost = q => { w = create(q); C.cut = true; tickWorld(.016, { cut: true }); draw(true); done(); let m = 1e9; for (let i = 0; i < 4; i++) { const t = performance.now(); draw(false); done(); m = Math.min(m, performance.now() - t); } return m; };
   const s0 = Math.min(.5, Math.sqrt(1 / mp)), p0 = set(s0); for (const q of B) { const m = cost(q); if (m > worst) { worst = m; at = q; } await tick(.91 + .09 * ++n / (B.length + 1)); if (m > 120 || performance.now() - t0 > 8000) break; }
-  if (worst < 70) { const p1 = set(Math.min(1, s0 * 1.7)), m1 = cost(at); perf.c = Math.max(.4, (m1 - worst) / (p1 - p0)); perf.a = Math.max(.5, worst - perf.c * p0); } else { perf.a = 0; perf.c = worst / p0; } perf.t = Math.round(performance.now() - t0); post.dirty = true; fit(); await tick(1);
+  if (worst < 70) { const p1 = set(Math.min(1, s0 * 1.7)), m1 = cost(at); perf.c = Math.max(.4, (m1 - worst) / (p1 - p0)); perf.a = Math.max(.5, worst - perf.c * p0); } else { perf.a = 0; perf.c = worst / p0; } perf.a = Math.min(perf.a, 12); perf.t = Math.round(performance.now() - t0); post.dirty = true; fit(); await tick(1);
 }
 function probe() { // 从提交到画完要多久
   const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; gl.flush(); const t0 = performance.now(), poll = () => { const d = performance.now() - t0; if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED || d > 400) { gl.deleteSync(s); perf.lat.push(d); } else setTimeout(poll, 1); }; setTimeout(poll, 1);
 }
-function adapt() {
-  if (FIX || document.hidden) return; if (++perf.n % 12 === 0) probe(); if (perf.lat.length < 5) return; const L = perf.ms = perf.lat.sort((x, y) => x - y)[2], q = Q[qn], by = f => { perf.k = post.scale ** 2 * mpx() / model() * f; fit(); }; perf.lat = []; perf.hold--;
-  if (L > 18) { if (perf.up) perf.back = Math.min(40, perf.back * 2); perf.up = false; if (post.scale > .39) { by(clamp(14 / L, .7, .92)); perf.hold = perf.back; } }
-  else if (L < 10 && post.scale < q.s - .02 && perf.hold <= 0) { by(L < 5 ? 1.35 : 1.15); perf.up = true; perf.hold = 2; } else if (perf.hold <= 0) perf.up = false;
+function adapt(dt) { // 按实际花的时间修正估计，再决定清晰度要不要动；内部清晰度变了，累积的画面还在，看不出切换
+  if (FIX || document.hidden) return; perf.fi.push(dt * 1000); if (++perf.n % 12 === 0) probe(); if (perf.lat.length < 5) return; const mid = L => L.sort((a, b) => a - b)[L.length >> 1], ms = perf.ms = Math.min(mid(perf.lat) - 1.5, mid(perf.fi)); perf.lat = []; perf.fi = []; perf.hold--;
+  const c = clamp((ms - perf.a) / (mpx() * post.scale ** 2), .1, 80); perf.c += (c - perf.c) * (c > perf.c ? .5 : .25); const k = pick() / post.scale, set = s => { post.scale = clamp(s, .34, 1); post.alloc(); };
+  if (k < .94) { set(post.scale * Math.max(k, .85)); perf.hold = 4; } else if (k > 1.06 && perf.hold <= 0) { set(post.scale * Math.min(k, 1.12)); perf.hold = 3; }
 }
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const k = Object.keys(Q).indexOf(qn) + 1; if (k < 3) location.replace('?q=' + k); else sorry(); });
 
 // ———————————— 主循环 ————————————
 export function sim(dt) { const [mx, mz] = moveIn(), n = Math.max(1, Math.ceil(dt * 118)), h = dt / n; for (let i = 0; i < n; i++) { step(w, { mx, mz, jump: inp.jump, act: inp.act }, h); inp.jump = inp.act = false; } events(); }
-let last = 0; function loop(now) { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, .001, .05); last = now; gamepad(dt); if (paused) return; sim(dt); tickWorld(dt); nudge(dt); tip(); if (!window.NODRAW) draw(); snd.update(dt, w, state); adapt(); }
+let last = 0; function loop(now) { requestAnimationFrame(loop); const dt = clamp((now - last) / 1000, .001, .05); last = now; gamepad(dt); if (paused) return; sim(dt); tickWorld(dt); nudge(dt); tip(); if (!window.NODRAW) draw(); snd.update(dt, w, state); adapt(dt); }
 async function boot() {
   quality(qn); const bar = $('#load i'), pc = $('#load b'), prog = [0, 0], show = () => { const p = prog[0] * .8 + prog[1] * .2; bar.style.transform = `scaleX(${p})`; pc.textContent = Math.round(p * 100); }, tick = async p => { prog[0] = p; show(); await new Promise(r => setTimeout(r)); }; const mus = snd.load(p => { prog[1] = p; show(); });
   await tick(.01); await load(tick); await warm(tick); await calibrate(tick); await mus; prog[1] = 1; show(); last = performance.now(); menu(); if (qs.has('room')) start(clamp(+qs.get('room') - 1 || 0, 0, 8)); requestAnimationFrame(loop);
