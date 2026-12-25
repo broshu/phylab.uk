@@ -25,12 +25,13 @@ uniform vec3 uZen,uMid,uHor,uGnd; uniform vec4 uSky;
 float F2(vec2 p,float l){return textureLod(tFbm,p,l).r;}
 vec3 skyBase(vec3 d){float h=d.y;vec3 c=h>0.?mix(uHor,mix(uMid,uZen,smoothstep(.12,.85,h)),1.-exp(-h*7.5)):mix(uHor,uGnd,1.-exp(h*9.));
   float s=SAT(dot(d,uSun));c+=uSunC*(pow(s,6.)*.022+pow(s,48.)*.06+pow(s,420.)*.30)*(1.-uSky.z*.85);return c;}
+vec4 ck_(float az,float y,float sc,float fi,float sg,float fa,float fy){return vec4(textureGrad(tFbm,vec2(az*sc*.16+fi*.37+uTime*.0004*(3.-fi),fi*.31),vec2(fa*sc*.16,0.),vec2(0.)).r,textureGrad(tFbm,vec2(az*sc*.42+fi,y*sc*.9),vec2(fa*sc*.42,0.),vec2(0.,fy*sc*.9)).g,textureGrad(tFbm,vec2(az*sc*1.2,y*sc*2.6)+fi*.3,vec2(fa*sc*1.2,0.),vec2(0.,fy*sc*2.6)).g,textureGrad(tFbm,vec2(az*sc*.42+fi+.012*sg,y*sc*.9+.012),vec2(fa*sc*.42,0.),vec2(0.,fy*sc*.9)).g);}
 vec3 sky(vec3 d,float hq){
   vec3 c=skyBase(d);float up=max(d.y,0.);
   // 星星
   if(uSky.x>.01&&hq>.5){vec3 a=abs(d);vec2 q=a.y>max(a.x,a.z)?d.xz/a.y:a.x>a.z?d.zy/a.x+7.:d.xy/a.z+13.;for(int i=0;i<2;i++){vec2 g=q*(i==0?95.:210.);vec2 id=floor(g),f=fract(g)-.5;float r=h21(id+float(i)*17.);vec2 o=vec2(h21(id+3.1),h21(id+9.7))-.5;float m=length(f-o*.7);float b=smoothstep(i==0?.10:.13,0.,m)*step(i==0?.86:.8,r)*(.35+.65*h21(id+5.))*(.75+.25*sin(uTime*(1.+r*4.)+r*40.));c+=mix(vec3(.7,.82,1.),vec3(1.,.88,.7),h21(id+1.7))*b*uSky.x*smoothstep(.02,.35,d.y)*(i==0?2.4:1.);}
     // 银河
-    vec3 ax=normalize(vec3(.55,.35,.76));float mw=dot(d,ax);float band=exp(-mw*mw*14.);vec2 mp=vec2(atan(d.x,d.z)*.5,mw*1.4);float n=F2(mp*1.1,1.)*.7+F2(mp*3.7+.3,0.)*.5;c+=mix(vec3(.22,.32,.75),vec3(.75,.5,.8),n)*band*smoothstep(.45,1.05,n)*uSky.x*.24*smoothstep(0.,.4,d.y);}
+    vec3 ax=normalize(vec3(.55,.35,.76));float mw=dot(d,ax);float band=exp(-mw*mw*14.);vec2 mp=vec2(dot(d,normalize(vec3(.81,0.,-.586)))*1.5,mw*1.4);float n=F2(mp*1.1,1.)*.7+F2(mp*3.7+.3,0.)*.5;c+=mix(vec3(.22,.32,.75),vec3(.75,.5,.8),n)*band*smoothstep(.45,1.05,n)*uSky.x*.24*smoothstep(0.,.4,d.y);}
   // 太阳 / 月亮
   float s=dot(d,uSun);
   if(uSky.y>.02){float r=acos(clamp(s,-1.,1.))/.052;if(r<1.){vec3 t=normalize(cross(uSun,vec3(0,1,0))),b2=cross(t,uSun);vec2 m=vec2(dot(d,t),dot(d,b2))/.052;float cr=textureLod(tFbm,m*.16+.2,0.).b*.6+textureLod(tFbm,m*.5+.6,0.).g*.4;c=mix(c,vec3(.93,.96,1.)*(1.35-.75*smoothstep(.35,.8,cr))*(1.-.35*r*r),uSky.y*smoothstep(1.,.96,r));}c+=vec3(.45,.62,1.)*(exp(-max(r-1.,0.)*.55)*.28+exp(-max(r-1.,0.)*.12)*.10)*uSky.y*step(1.,r);}
@@ -38,8 +39,8 @@ vec3 sky(vec3 d,float hq){
   // 卷云
   if(uSky.w>.01&&d.y>.015){vec2 q=d.xz/(d.y+.12);float a=F2(q*vec2(.055,.11)+uTime*.0012,0.),b=F2(q*vec2(.21,.37)+a*.25,0.);float m=smoothstep(.5,.86,a*.62+b*.42)*smoothstep(.015,.16,d.y);vec3 lit=mix(uHor*1.15,uSunC*.16+uMid*.5,smoothstep(.0,.6,d.y))+uSunC*pow(SAT(s),9.)*.13;c=mix(c,lit,m*uSky.w*.8);}
   // 地平线上的积云剪影：三层
-  if(d.y>-.05&&d.y<.5&&uSky.z<.98){float az=atan(d.x,-d.z);for(int i=0;i<3;i++){float fi=float(i),sc=1.6+fi*1.1;vec2 q=vec2(az*sc*.16+fi*.37+uTime*.0004*(3.-fi),fi*.31);float H=(.05+.115*(2.-fi)*.5)*(.25+1.25*smoothstep(.38,.72,texture(tFbm,q*vec2(1.,1.)).r));float bl=texture(tFbm,vec2(az*sc*.42+fi,d.y*sc*.9)).g,b2=texture(tFbm,vec2(az*sc*1.2,d.y*sc*2.6)+fi*.3).g;float e=H+(bl-.5)*.06*(H/.08)+(b2-.5)*.018;float m=smoothstep(0.,.006,e-d.y)*smoothstep(-.05,.0,d.y);
-      vec2 g=vec2(texture(tFbm,vec2(az*sc*.42+fi+.012*sign(uSun.x*d.z*-1.-uSun.z*d.x*-1.),d.y*sc*.9+.012)).g-bl,0.);float li=SAT(.5-g.x*3.2+(bl-.45)*.9)*smoothstep(-.2,1.2,(d.y/max(e,.01)));vec3 cl=mix(mix(uFogA,uMid,.45)*.62,uSunC*.115+uHor*.55,li)+uSunC*pow(SAT(s),12.)*.10*li;cl=mix(cl,mix(uFogA,uFogB,pow(SAT(s),5.)),.38+.16*fi);c=mix(c,cl,m*(1.-uSky.z)*(1.-uSky.y*.45));}}
+  if(d.y>-.05&&d.y<.5&&uSky.z<.98){float az=atan(d.x,-d.z),fa=min(fwidth(az),fwidth(az<0.?az+6.2831853:az)),fy=fwidth(d.y),kw=smoothstep(2.35,3.14159,abs(az))*.5,sg=sign(uSun.x*d.z*-1.-uSun.z*d.x*-1.);for(int i=0;i<3;i++){float fi=float(i),sc=1.6+fi*1.1;vec4 kk=ck_(az,d.y,sc,fi,sg,fa,fy);if(kw>0.)kk=mix(kk,ck_(az-sign(az)*6.2831853,d.y,sc,fi,sg,fa,fy),kw);float H=(.05+.115*(2.-fi)*.5)*(.25+1.25*smoothstep(.38,.72,kk.x));float bl=kk.y,b2=kk.z;float e=H+(bl-.5)*.06*(H/.08)+(b2-.5)*.018;float m=smoothstep(0.,.006,e-d.y)*smoothstep(-.05,.0,d.y);
+      vec2 g=vec2(kk.w-bl,0.);float li=SAT(.5-g.x*3.2+(bl-.45)*.9)*smoothstep(-.2,1.2,(d.y/max(e,.01)));vec3 cl=mix(mix(uFogA,uMid,.45)*.62,uSunC*.115+uHor*.55,li)+uSunC*pow(SAT(s),12.)*.10*li;cl=mix(cl,mix(uFogA,uFogB,pow(SAT(s),5.)),.38+.16*fi);c=mix(c,cl,m*(1.-uSky.z)*(1.-uSky.y*.45));}}
   // 风暴：旋转的云顶，中心有风眼
   if(uSky.z>.01&&d.y>-.02){vec3 e=normalize(vec3(uCoreP.x-uCam.x,max(uCoreP.y-uCam.y,0.)+900.,uCoreP.z-uCam.z));vec2 q=d.xz/(d.y+.16),o=e.xz/(e.y+.16);vec2 r=q-o;float R=length(r),A=atan(r.y,r.x);float sw=A+1.9*log(R+.12)-uTime*.045;
       vec2 w=vec2(cos(sw),sin(sw))*(.35+R*.12);float n1=F2(w*.33+.1,0.),n2=F2(w*.9+n1*.3,0.),n3=texture(tFbm,q*.16+uTime*.004).g;float den=smoothstep(.22,.78,n1*.6+n2*.32+n3*.2);float lit=smoothstep(.35,.9,F2(w*.33+.115,0.)*.6+n3*.45);
