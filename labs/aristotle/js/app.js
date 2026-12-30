@@ -1,5 +1,5 @@
 import { AVATARS } from './art.js?v=20261230b';
-import { animationCard } from './anims.js?v=20261230b';
+import { animationCard } from './anims.js?v=20261230c';
 
 // The chat server on the phylab.uk domain, with the workers.dev address as a fallback.
 const APIS = ['https://debate-api.phylab.uk/chat', 'https://phylab-debate.dgxwmk9dbm.workers.dev/chat'];

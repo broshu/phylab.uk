@@ -270,10 +270,10 @@ function pisa() {
       ctx.restore();
       text(ctx, 'Pisa, as the story goes', 12, 20, { align: 'left', weight: 700, size: 12 });
       clock(ctx, Math.min(tp, end));
-      tag(ctx, 'slow motion', W - 10, 40);
+      tag(ctx, 'slow motion', 96, H - 8);
       const lanes = [
-        { x: 170, fall: heavy, r: 13, name: 'heavy ball' },
-        { x: 232, fall: light, r: 6, name: 'light ball' },
+        { x: 165, fall: heavy, r: 13, name: 'heavy ball' },
+        { x: 262, fall: light, r: 6, name: 'light ball' },
       ];
       for (const lane of lanes) {
         const y = Math.min(top + lane.fall.at(tp) * pxm, groundY - lane.r);
