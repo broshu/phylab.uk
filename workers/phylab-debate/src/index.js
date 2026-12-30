@@ -1,5 +1,6 @@
 import { advance, buildPayload, helpTurn, localize, normalizeInput, parseModelReply, wrongLanguage } from './debate.js';
 import { PROMPT_VERSION } from './steps.js';
+import * as chat from './chat.js';
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_PROVIDER_BYTES = 64 * 1024;
@@ -204,6 +205,45 @@ async function handleDebate(request, env, ctx) {
   );
 }
 
+/** The new-prompt chat, tried out beside the old one. @param {Request} request @param {any} env */
+async function handleChat(request, env) {
+  const settings = config(env);
+  const cors = corsHeaders(request, settings.allowedOrigins);
+  if (!cors) return json({ error: 'Origin is not allowed.' }, 403);
+  let input;
+  let thinking = false;
+  try {
+    const body = JSON.parse(await readLimitedText(request.body, 128 * 1024));
+    thinking = body?.thinking === true;
+    input = chat.normalizeInput(body);
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : 'Invalid request.' }, 400, cors);
+  }
+  const started = Date.now();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetch(`${settings.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(chat.buildPayload(input, { model: settings.model, thinking })),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (!response.ok) {
+        console.error(JSON.stringify({ event: 'deepseek_error', status: response.status }));
+        continue;
+      }
+      const data = JSON.parse(await readLimitedText(response.body, 256 * 1024));
+      const raw = String(data?.choices?.[0]?.message?.content || '').trim();
+      const reply = chat.parseReply(raw, input.group);
+      if (reply) return json({ ...reply, raw, version: chat.PROMPT_VERSION, attempt, ms: Date.now() - started }, 200, cors);
+      console.error(JSON.stringify({ event: 'reply_unusable', attempt }));
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'chat_failed', error: error instanceof Error ? error.name : 'unknown' }));
+    }
+  }
+  return json({ error: 'The AI did not answer. Please try again.' }, 502, cors);
+}
+
 export default {
   /** @param {Request} request @param {any} env */
   async fetch(request, env, ctx) {
@@ -223,6 +263,11 @@ export default {
         const cors = corsHeaders(request, config(env).allowedOrigins);
         return cors ? new Response(null, { status: 204, headers: cors }) : json({ error: 'Origin is not allowed.' }, 403);
       }
+      if (url.pathname === '/chat' && request.method === 'OPTIONS') {
+        const cors = corsHeaders(request, config(env).allowedOrigins);
+        return cors ? new Response(null, { status: 204, headers: cors }) : json({ error: 'Origin is not allowed.' }, 403);
+      }
+      if (url.pathname === '/chat' && request.method === 'POST') return await handleChat(request, env);
       if (url.pathname === '/debate' && request.method === 'POST') {
         return await handleDebate(request, env, ctx);
       }
