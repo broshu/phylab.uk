@@ -1,5 +1,5 @@
-import { AVATARS } from './art.js?v=20261230';
-import { animationCard } from './anims.js?v=20261230';
+import { AVATARS } from './art.js?v=20261230b';
+import { animationCard } from './anims.js?v=20261230b';
 
 // The chat server on the phylab.uk domain, with the workers.dev address as a fallback.
 const APIS = ['https://debate-api.phylab.uk/chat', 'https://phylab-debate.dgxwmk9dbm.workers.dev/chat'];
@@ -192,7 +192,10 @@ function renderControls() {
   els.hint.disabled = busy;
   // After the last point there is nothing left to hint at.
   els.hint.hidden = state.won.includes('same');
-  els.input.placeholder = GROUP === 'debate' && state.galileo ? 'Answer Galileo…' : G.placeholder;
+  const last = state.log.filter((m) => m.speaker !== 'system' && m.speaker !== 'student').at(-1);
+  els.input.placeholder = state.won.includes('same')
+    ? `Answer ${NAMES[last.speaker]}, or ask anything…`
+    : last.speaker === 'galileo' ? 'Answer Galileo…' : G.placeholder;
 }
 
 function renderAll() {

@@ -335,7 +335,8 @@ export function animationCard(id) {
     started = true;
     const t0 = performance.now();
     const tick = (now) => {
-      const t = (now - t0) / 1000;
+      // The first frame's time stamp can lie just before t0.
+      const t = Math.max(0, now - t0) / 1000;
       frame(Math.min(t, scene.duration));
       if (t < scene.duration) raf = requestAnimationFrame(tick);
     };
