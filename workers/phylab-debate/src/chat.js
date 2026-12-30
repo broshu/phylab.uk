@@ -6,7 +6,7 @@
 import DEBATE from '../prompts/debate.md';
 import GUIDED from '../prompts/guided.md';
 
-export const PROMPT_VERSION = 'aristotle-prompts-2026-12-27-en';
+export const PROMPT_VERSION = 'one-prompt-en-1';
 
 const PROMPTS = { debate: DEBATE, guided: GUIDED };
 
@@ -62,15 +62,16 @@ export function normalizeInput(body) {
 }
 
 /**
+ * Thinking stays on: without it the model skips hint levels, lets Galileo
+ * leave too early and gives clues in Aristotle's lines.
  * @param {ReturnType<typeof normalizeInput>} input
- * @param {{model: string, thinking: boolean}} settings
+ * @param {string} model
  */
-export function buildPayload(input, settings) {
+export function buildPayload(input, model) {
   return {
-    model: settings.model,
-    thinking: { type: settings.thinking ? 'enabled' : 'disabled' },
-    ...(settings.thinking ? {} : { temperature: 0.3 }),
-    max_tokens: settings.thinking ? 8000 : 700,
+    model,
+    thinking: { type: 'enabled' },
+    max_tokens: 8000,
     stream: false,
     messages: [
       { role: 'system', content: PROMPTS[input.group] },
@@ -92,14 +93,14 @@ export function parseReply(content, group) {
   const speakers = group === 'guided' ? ['galileo'] : ['aristotle', 'galileo'];
   /** @type {{speaker: string, text: string}[]} */
   const messages = [];
-  /** @type {{won: string[], hint: number, source: string} | null} */
+  /** @type {{won: string[]} | null} */
   let status = null;
   for (const rawLine of content.split('\n')) {
     const line = rawLine.replace(/[*`]/g, '').trim();
     if (!line) continue;
-    const state = line.match(/\[\s*Won:\s*([^|\]]*)\|[^\]]*?Hint:\s*(\d)[^|\]]*\|\s*Source:\s*([^\]]*)\]?/i);
+    const state = line.match(/^\[\s*Won:\s*([^|\]]*)/i);
     if (state) {
-      status = { won: POINTS.filter(([, re]) => /** @type {RegExp} */ (re).test(state[1])).map(([id]) => String(id)), hint: Number(state[2]), source: state[3].trim() };
+      status = { won: POINTS.filter(([, re]) => /** @type {RegExp} */ (re).test(state[1])).map(([id]) => String(id)) };
       continue;
     }
     const door = line.match(/^\[?\s*Galileo (joins|leaves) the chat\s*\.?\]?$/i);
